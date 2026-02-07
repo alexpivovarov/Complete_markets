@@ -88,9 +88,12 @@
             <div id="connectionStatus"></div>
         </div>
 
-        <!-- XRP → FXRP Conversion -->
+        <!-- XRP → FXRP Conversion (Traditional) -->
         <div class="section">
             <h2>💰 XRP → FXRP Conversion</h2>
+            <p style="color: #666; font-size: 12px; margin-bottom: 10px;">
+                Convert XRP to FXRP using the traditional FAssets flow. FXRP goes to your Flare EOA address.
+            </p>
             <input type="number" id="xrpAmount" placeholder="XRP Amount (e.g., 10)" value="10">
             <input type="text" id="userAddress" placeholder="Your Flare Address (0x...)" value="">
             <button onclick="initiateMinting()">1️⃣ Initiate Minting</button>
@@ -101,7 +104,7 @@
                 <strong>🎯 Demo Mode (Automatic):</strong><br>
                 1. Click "Initiate Minting" → Creates reservation<br>
                 2. Payment sends automatically → Backend uses configured XRPL account<br>
-                3. Minting executes automatically → You get FXRP!<br>
+                3. Minting executes automatically → You get FXRP in your Flare address!<br>
                 <br>
                 <strong>✨ Fully automated for smooth demo experience!</strong><br>
                 Backend XRPL account configured in .env file.
@@ -119,6 +122,38 @@
             <button class="warning" onclick="getPrice()">Get XRP Price (FTSO)</button>
         </div>
 
+        <!-- Smart Account Betting -->
+        <div class="section">
+            <h2>🎯 Smart Account: Place Bet</h2>
+            <p style="color: #666; font-size: 12px; margin-bottom: 10px;">
+                <strong>Recommended:</strong> Place bets via smart accounts! Register instruction, then send XRPL payment to execute automatically.
+                <br><small>💡 Your FXRP must be in your personal account (not EOA) for smart account betting.</small>
+            </p>
+            <input type="number" id="smartBetMarketId" placeholder="Market ID" value="0">
+            <select id="smartBetType" style="width: 100%; padding: 8px; margin: 5px 0; border: 1px solid #ddd; border-radius: 4px;">
+                <option value="true">Bet YES</option>
+                <option value="false">Bet NO</option>
+            </select>
+            <input type="number" id="smartBetAmount" placeholder="FXRP Amount (e.g., 10)" value="10" step="0.1">
+            <input type="text" id="smartBetXrplAddress" placeholder="Your XRPL Address (r...)" value="">
+            <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                <button onclick="registerBettingInstruction()">1️⃣ Register Instruction</button>
+                <button onclick="sendBettingPayment()">2️⃣ Send Payment & Bet</button>
+                <button class="info" onclick="checkBettingStatus()">Check Status</button>
+            </div>
+            <div id="smartBettingStatus"></div>
+            <div style="margin-top: 10px; padding: 10px; background: #e3f2fd; border-radius: 4px; font-size: 12px; border-left: 4px solid #2196F3;">
+                <strong>💡 How it works:</strong><br>
+                1. <strong>Register Instruction:</strong> Creates on-chain instruction (approve + placeBet)<br>
+                2. <strong>Fund Personal Account:</strong> Send FXRP and gas to your personal account<br>
+                3. <strong>Send Payment:</strong> Backend sends XRPL payment with instruction memo<br>
+                4. <strong>Auto-Execute:</strong> Smart account executes bet automatically!<br>
+                <br>
+                <strong>✨ Atomic betting - approve and bet happen together!</strong><br>
+                <strong>💡 Workflow:</strong> Mint FXRP using traditional flow above → Transfer to personal account → Bet via smart account
+            </div>
+        </div>
+
         <!-- Markets List -->
         <div class="section">
             <h2>📈 Markets (<span id="marketCount">0</span>)</h2>
@@ -131,6 +166,7 @@
         const API_BASE_URL = document.getElementById('apiUrl').value;
         let currentReservationId = null;
         let currentMintingData = null;
+        let currentBettingOperationId = null;
 
         function getApiUrl() {
             return document.getElementById('apiUrl').value || 'http://localhost:3001';
@@ -512,8 +548,8 @@
                         <p><strong>Status:</strong> ${market.isResolved ? `Resolved (${market.outcome ? 'YES' : 'NO'} won)` : 'Active'}</p>
                         <div style="margin-top: 10px;">
                             ${!market.isResolved ? `
-                                <button onclick="placeBet(${market.marketId}, true)">Bet YES</button>
-                                <button onclick="placeBet(${market.marketId}, false)">Bet NO</button>
+                                <button onclick="placeBet(${market.marketId}, true)" style="background: #4CAF50;">Bet YES (Smart Account)</button>
+                                <button onclick="placeBet(${market.marketId}, false)" style="background: #4CAF50;">Bet NO (Smart Account)</button>
                                 <button class="danger" onclick="resolveMarket(${market.marketId})">Resolve (FTSO)</button>
                             ` : '<span style="color: #666;">Market resolved</span>'}
                         </div>
@@ -525,35 +561,26 @@
         }
 
         async function placeBet(marketId, isYes) {
+            // Use smart account betting (recommended)
             const amount = prompt(`Enter FXRP amount to bet ${isYes ? 'YES' : 'NO'}:`);
             if (!amount) return;
 
-            const address = document.getElementById('userAddress').value;
-            if (!address) {
-                alert('Please enter your address first');
-                return;
-            }
+            const xrplAddress = prompt('Enter your XRPL address (r...):\n\n💡 This is used to identify your personal account for smart account betting.');
+            if (!xrplAddress) return;
 
-            try {
-                const response = await fetch(`${getApiUrl()}/api/markets/${marketId}/bet`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        isYes,
-                        collateralAmount: amount,
-                        userAddress: address
-                    })
-                });
-                const data = await response.json();
-                if (response.ok) {
-                    alert(`✅ Bet placed! Shares: ${data.shares}`);
-                    fetchMarkets();
-                } else {
-                    alert(`❌ Error: ${data.error}`);
-                }
-            } catch (err) {
-                alert(`❌ Error: ${err.message}`);
-            }
+            // Set form values for smart account betting
+            document.getElementById('smartBetMarketId').value = marketId;
+            document.getElementById('smartBetType').value = isYes ? 'true' : 'false';
+            document.getElementById('smartBetAmount').value = amount;
+            document.getElementById('smartBetXrplAddress').value = xrplAddress;
+
+            // Scroll to smart account betting section
+            document.getElementById('smartBettingStatus').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            
+            // Register instruction automatically
+            await registerBettingInstruction();
+            
+            alert('✅ Instruction registered!\n\n📝 Next steps:\n1. Transfer FXRP from your EOA to your personal account\n2. Fund personal account with gas (C2FLR)\n3. Click "Send Payment & Bet" below');
         }
 
         async function resolveMarket(marketId) {
@@ -603,6 +630,173 @@
                 }
             } catch (err) {
                 alert(`❌ Error: ${err.message}\n\nMake sure you entered a valid XRPL secret (starts with "s")`);
+            }
+        }
+
+        // ========== Smart Account Functions ==========
+        // Note: Minting uses traditional flow, betting uses smart accounts
+
+        async function checkPersonalAccount() {
+            const xrplAddress = prompt('Enter your XRPL address (r...):');
+            if (!xrplAddress) return;
+
+            try {
+                const response = await fetch(`${getApiUrl()}/api/smart-accounts/personal-account/${xrplAddress}`);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    alert(`Personal Account: ${data.personalAccount}\n\n${data.personalAccount === '0x0000000000000000000000000000000000000000' ? '⚠️ Account not created yet. It will be created on your first smart account transaction.' : '✅ Account exists!'}`);
+                } else {
+                    throw new Error(data.error || 'Failed to get personal account');
+                }
+            } catch (err) {
+                alert(`❌ Error: ${err.message}`);
+            }
+        }
+
+        async function registerBettingInstruction() {
+            const marketId = parseInt(document.getElementById('smartBetMarketId').value);
+            const isYes = document.getElementById('smartBetType').value === 'true';
+            const collateralAmount = parseFloat(document.getElementById('smartBetAmount').value);
+            const statusDiv = document.getElementById('smartBettingStatus');
+
+            if (isNaN(marketId) || marketId < 0) {
+                alert('Please enter a valid market ID');
+                return;
+            }
+
+            if (!collateralAmount || collateralAmount <= 0) {
+                alert('Please enter a valid FXRP amount');
+                return;
+            }
+
+            // Convert to wei (18 decimals)
+            const collateralAmountWei = BigInt(Math.floor(collateralAmount * 1e18)).toString();
+
+            statusDiv.innerHTML = '<div class="loading">📝 Registering betting instruction...<br><small>Creating on-chain instruction (approve + placeBet)</small></div>';
+
+            try {
+                const response = await fetch(`${getApiUrl()}/api/smart-accounts/register-betting`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        marketId,
+                        isYes,
+                        collateralAmount: collateralAmountWei
+                    })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    currentBettingOperationId = data.operationId;
+                    statusDiv.innerHTML = `
+                        <div class="status success">
+                            <strong>✅ Instruction Registered!</strong><br>
+                            Operation ID: ${data.operationId}<br>
+                            Memo: <code style="font-size: 10px; background: #f5f5f5; padding: 2px 4px; border-radius: 2px;">${data.memo}</code><br>
+                            <br>
+                            <div style="background: #fff3cd; padding: 10px; border-radius: 4px; font-size: 12px;">
+                                <strong>⏳ Next Steps:</strong><br>
+                                1. Fund your personal account with ${collateralAmount} FXRP and gas (C2FLR)<br>
+                                2. Click "Send Payment & Bet" to execute<br>
+                                <br>
+                                <strong>💡 Tip:</strong> Use "Check Personal Account" to see your balance
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.error || 'Failed to register instruction');
+                }
+            } catch (err) {
+                statusDiv.innerHTML = `<div class="status error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        async function sendBettingPayment() {
+            const xrplAddress = document.getElementById('smartBetXrplAddress').value;
+            const statusDiv = document.getElementById('smartBettingStatus');
+
+            if (!currentBettingOperationId) {
+                alert('Please register an instruction first');
+                return;
+            }
+
+            if (!xrplAddress) {
+                alert('Please enter your XRPL address');
+                return;
+            }
+
+            statusDiv.innerHTML = '<div class="loading">💸 Sending XRPL payment...<br><small>This will trigger betting via smart account</small></div>';
+
+            try {
+                const response = await fetch(`${getApiUrl()}/api/smart-accounts/send-betting-payment`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        operationId: currentBettingOperationId,
+                        xrplAddress
+                    })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    statusDiv.innerHTML = `
+                        <div class="status success">
+                            <strong>✅ XRPL Payment Sent!</strong><br>
+                            Transaction: <a href="${data.explorerUrl}" target="_blank" style="color: #2196F3; font-weight: bold;">${data.transactionHash}</a><br>
+                            <a href="${data.explorerUrl}" target="_blank" style="color: #2196F3; font-size: 12px;">View on XRPL Explorer →</a><br>
+                            <br>
+                            <div style="background: #e8f5e9; padding: 10px; border-radius: 4px; font-size: 12px; margin-top: 10px;">
+                                <strong>⏳ Processing:</strong><br>
+                                • Smart account will process the payment<br>
+                                • Bet will be placed automatically<br>
+                                • You'll receive Yes/No tokens<br>
+                                • This may take 3-5 minutes<br>
+                                <br>
+                                <button onclick="checkBettingStatus()" style="background: #4CAF50; color: white; padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px;">
+                                    Check Betting Status
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.error || 'Failed to send betting payment');
+                }
+            } catch (err) {
+                statusDiv.innerHTML = `<div class="status error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        async function checkBettingStatus() {
+            if (!currentBettingOperationId) {
+                alert('No operation ID. Register an instruction first.');
+                return;
+            }
+
+            const statusDiv = document.getElementById('smartBettingStatus');
+            statusDiv.innerHTML = '<div class="loading">Checking...</div>';
+
+            try {
+                const response = await fetch(`${getApiUrl()}/api/smart-accounts/status/${currentBettingOperationId}`);
+                const data = await response.json();
+                
+                if (response.ok) {
+                    statusDiv.innerHTML = `
+                        <div class="status ${data.status === 'payment_sent' ? 'success' : ''}">
+                            <strong>Status: ${data.status}</strong><br>
+                            Operation ID: ${data.operationId || currentBettingOperationId}<br>
+                            Market ID: ${data.marketId}<br>
+                            Bet Type: ${data.isYes ? 'YES' : 'NO'}<br>
+                            Collateral: ${data.collateralAmount ? (parseInt(data.collateralAmount) / 1e18).toFixed(2) + ' FXRP' : 'N/A'}<br>
+                            ${data.xrplTransactionHash ? `XRPL TX: <a href="https://testnet.xrpl.org/transactions/${data.xrplTransactionHash}" target="_blank" style="color: #2196F3;">${data.xrplTransactionHash}</a><br>` : ''}
+                            ${data.error ? `<span style="color: #f44336;">Error: ${data.error}</span>` : ''}
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.error || 'Failed to check status');
+                }
+            } catch (err) {
+                statusDiv.innerHTML = `<div class="status error">❌ Error: ${err.message}</div>`;
             }
         }
 
