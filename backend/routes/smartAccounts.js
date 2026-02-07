@@ -20,30 +20,56 @@ router.post("/register-betting", async (req, res) => {
     try {
         const { marketId, isYes, collateralAmount } = req.body;
 
-        if (!marketId || isYes === undefined || !collateralAmount) {
-            return res.status(400).json({ error: "marketId, isYes, and collateralAmount are required" });
+        console.log("📝 Received betting request:", { marketId, isYes, collateralAmount, body: req.body });
+
+        // Validate parameters
+        if (marketId === undefined || marketId === null) {
+            return res.status(400).json({ error: "marketId is required" });
+        }
+        if (isYes === undefined || isYes === null) {
+            return res.status(400).json({ error: "isYes is required" });
+        }
+        if (!collateralAmount || collateralAmount === "0" || collateralAmount === 0) {
+            return res.status(400).json({ error: "collateralAmount is required and must be > 0" });
         }
 
-        console.log(`📝 Registering betting instruction: Market ${marketId}, ${isYes ? "Yes" : "No"}, ${collateralAmount} FXRP`);
+        console.log(
+            `📝 Registering betting instruction: Market ${marketId}, ${isYes ? "Yes" : "No"}, ${collateralAmount} wei`
+        );
 
         const projectRoot = path.resolve(__dirname, "../..");
         const scriptPath = path.join(projectRoot, "scripts/smartAccounts/registerBettingInstruction.ts");
 
         // Run script to register instruction
-        const { stdout } = await execAsync(
-            `cd ${projectRoot} && MARKET_ID=${marketId} IS_YES=${isYes} COLLATERAL_AMOUNT=${collateralAmount} npx hardhat run ${scriptPath} --network coston2`,
+        // Ensure collateralAmount is treated as a string to preserve large numbers
+        const { stdout, stderr } = await execAsync(
+            `cd ${projectRoot} && MARKET_ID=${marketId} IS_YES=${isYes} COLLATERAL_AMOUNT="${collateralAmount}" npx hardhat run ${scriptPath} --network coston2`,
             { maxBuffer: 10 * 1024 * 1024 }
         );
 
-        // Parse memo from output
-        const memoMatch = stdout.match(/Final XRPL Memo: ([0-9a-fA-F]+)/);
+        // Log output for debugging
+        console.log("Script stdout:", stdout);
+        if (stderr) {
+            console.log("Script stderr:", stderr);
+        }
+
+        // Parse memo from output - try multiple patterns
+        let memoMatch = stdout.match(/Final XRPL Memo: ([0-9a-fA-F]+)/);
         if (!memoMatch) {
-            throw new Error("Failed to parse instruction memo from script output");
+            memoMatch = stdout.match(/Memo: ([0-9a-fA-F]+)/);
+        }
+        if (!memoMatch) {
+            // Try to find any hex string that looks like a memo
+            memoMatch = stdout.match(/(99[0-9a-fA-F]{60})/);
+        }
+        if (!memoMatch) {
+            console.error("Full script output:", stdout);
+            throw new Error("Failed to parse instruction memo from script output. Check backend logs for details.");
         }
 
         const operationId = Date.now().toString();
         smartAccountOperations.set(operationId, {
-            type: "betting",
+            type: "register-betting",
             marketId,
             isYes,
             collateralAmount,
@@ -55,8 +81,6 @@ router.post("/register-betting", async (req, res) => {
         res.json({
             operationId,
             memo: memoMatch[1],
-            status: "registered",
-            message: "Betting instruction registered. Send XRPL payment with this memo to trigger betting.",
         });
     } catch (error) {
         console.error("Error registering betting instruction:", error);
@@ -65,96 +89,114 @@ router.post("/register-betting", async (req, res) => {
 });
 
 /**
- * POST /api/smart-accounts/send-minting-payment
- * Send XRPL payment to trigger FXRP minting via smart account
+ * POST /api/smart-accounts/bet-prepare
+ * Prepares the betting flow: checks account, registers instruction, provides payment details
+ * User must send their own XRPL payments via Xaman wallet
  */
-router.post("/send-minting-payment", async (req, res) => {
+router.post("/bet-prepare", async (req, res) => {
     try {
-        const { lots } = req.body;
+        const { marketId, isYes, collateralAmount, xrplAddress } = req.body;
 
-        if (!lots || lots < 1) {
-            return res.status(400).json({ error: "lots must be >= 1" });
+        console.log("🎲 Preparing betting flow:", { marketId, isYes, collateralAmount, xrplAddress });
+
+        // Validate parameters
+        if (marketId === undefined || marketId === null) {
+            return res.status(400).json({ error: "marketId is required" });
+        }
+        if (isYes === undefined || isYes === null) {
+            return res.status(400).json({ error: "isYes is required" });
+        }
+        if (!collateralAmount || collateralAmount === "0" || collateralAmount === 0) {
+            return res.status(400).json({ error: "collateralAmount is required and must be > 0" });
+        }
+        if (!xrplAddress) {
+            return res.status(400).json({ error: "xrplAddress is required" });
         }
 
-        console.log(`💸 Sending XRPL payment for minting ${lots} lot(s) via smart account...`);
-
         const projectRoot = path.resolve(__dirname, "../..");
-        const scriptPath = path.join(projectRoot, "scripts/smartAccounts/sendMintingPayment.ts");
+        const scriptPath = path.join(projectRoot, "scripts/smartAccounts/prepareBetFlow.ts");
 
-        // Run script to create instruction and send payment
-        const { stdout } = await execAsync(
-            `cd ${projectRoot} && LOTS=${lots} npx hardhat run ${scriptPath} --network coston2`,
+        // Run script to prepare betting (check account, register instruction, get payment details)
+        const { stdout, stderr } = await execAsync(
+            `cd ${projectRoot} && MARKET_ID=${marketId} IS_YES=${isYes} COLLATERAL_AMOUNT="${collateralAmount}" XRPL_ADDRESS="${xrplAddress}" npx hardhat run ${scriptPath} --network coston2`,
             { maxBuffer: 10 * 1024 * 1024 }
         );
 
-        // Parse transaction hash from output
-        const txMatch = stdout.match(/Transaction hash: ([a-fA-F0-9]+)/i);
-        if (!txMatch) {
-            throw new Error("Failed to parse transaction hash from script output");
+        console.log("Script stdout:", stdout);
+        if (stderr) {
+            console.log("Script stderr:", stderr);
         }
 
-        res.json({
-            success: true,
-            transactionHash: txMatch[1],
-            explorerUrl: `https://testnet.xrpl.org/transactions/${txMatch[1]}`,
-            message: "XRPL payment sent. Minting will be processed via smart account.",
+        // Parse JSON result from script output
+        const jsonMatch = stdout.match(/\{[\s\S]*"needsMint"[\s\S]*\}/);
+        if (!jsonMatch) {
+            console.error("Full script output:", stdout);
+            throw new Error("Failed to parse result from script. Check backend logs for details.");
+        }
+
+        const result = JSON.parse(jsonMatch[0]);
+
+        return res.status(200).json({
+            needsMint: result.needsMint,
+            personalAccount: result.personalAccount,
+            bettingMemo: result.bettingMemo,
+            operatorAddress: result.operatorAddress,
+            mintingInstructions: result.needsMint
+                ? {
+                      reservationMemo: result.reservationMemo,
+                      reservationOperatorAddress: result.reservationOperatorAddress,
+                      // User will need to wait for reservation event, then send mint payment
+                  }
+                : null,
         });
     } catch (error) {
-        console.error("Error sending minting payment:", error);
-        res.status(500).json({ error: error.message });
+        console.error("❌ Error preparing betting flow:", error);
+        return res.status(500).json({
+            error: error.message || "Failed to prepare betting flow",
+        });
     }
 });
 
 /**
- * POST /api/smart-accounts/send-betting-payment
- * Send XRPL payment to trigger betting via smart account
+ * GET /api/smart-accounts/check-payment/:xrplAddress
+ * Check if payment was received by checking personal account balance or recent transactions
  */
-router.post("/send-betting-payment", async (req, res) => {
+router.get("/check-payment/:xrplAddress", async (req, res) => {
     try {
-        const { operationId, xrplAddress } = req.body;
-
-        if (!operationId || !xrplAddress) {
-            return res.status(400).json({ error: "operationId and xrplAddress are required" });
-        }
-
-        const operation = smartAccountOperations.get(operationId);
-        if (!operation) {
-            return res.status(404).json({ error: "Operation not found" });
-        }
-
-        if (operation.status !== "registered") {
-            return res.status(400).json({ error: `Invalid status: ${operation.status}. Expected: registered` });
-        }
-
-        console.log(`💸 Sending XRPL payment for betting operation ${operationId}...`);
+        const { xrplAddress } = req.params;
 
         const projectRoot = path.resolve(__dirname, "../..");
-        const scriptPath = path.join(projectRoot, "scripts/smartAccounts/sendBettingPayment.ts");
+        const scriptPath = path.join(projectRoot, "scripts/smartAccounts/checkPaymentStatus.ts");
 
-        // Run script to send payment (pass memo directly)
-        const { stdout } = await execAsync(
-            `cd ${projectRoot} && MEMO=${operation.memo} XRPL_ADDRESS=${xrplAddress} npx hardhat run ${scriptPath} --network coston2`,
+        // Run script to check payment status
+        const { stdout, stderr } = await execAsync(
+            `cd ${projectRoot} && XRPL_ADDRESS="${xrplAddress}" npx hardhat run ${scriptPath} --network coston2`,
             { maxBuffer: 10 * 1024 * 1024 }
         );
 
-        // Parse transaction hash from output
-        const txMatch = stdout.match(/Transaction hash: ([a-fA-F0-9]+)/i);
-        if (!txMatch) {
-            throw new Error("Failed to parse transaction hash from script output");
+        console.log("Script stdout:", stdout);
+        if (stderr) {
+            console.log("Script stderr:", stderr);
         }
 
-        operation.status = "payment_sent";
-        operation.xrplTransactionHash = txMatch[1];
+        // Parse JSON result from script output
+        const jsonMatch = stdout.match(/\{[\s\S]*"hasPayment"[\s\S]*\}/);
+        if (!jsonMatch) {
+            console.error("Full script output:", stdout);
+            return res.status(200).json({
+                hasPayment: false,
+                message: "Could not determine payment status",
+            });
+        }
 
-        res.json({
-            success: true,
-            transactionHash: txMatch[1],
-            explorerUrl: `https://testnet.xrpl.org/transactions/${txMatch[1]}`,
-            message: "XRPL payment sent. Betting will be processed via smart account.",
-        });
+        const result = JSON.parse(jsonMatch[0]);
+
+        return res.status(200).json(result);
     } catch (error) {
-        console.error("Error sending betting payment:", error);
-        res.status(500).json({ error: error.message });
+        console.error("❌ Error checking payment:", error);
+        return res.status(500).json({
+            error: error.message || "Failed to check payment status",
+        });
     }
 });
 
@@ -211,4 +253,3 @@ router.get("/personal-account/:xrplAddress", async (req, res) => {
 });
 
 export { router as smartAccountRoutes };
-

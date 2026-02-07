@@ -6,13 +6,13 @@ import { parseEther, formatEther } from "viem";
 
 // Read market info
 export function useMarketInfo(marketId: number | undefined) {
-    const { data: market, refetch } = useReadContract({
+    const { data: market, refetch, isLoading, isError } = useReadContract({
         address: CONTRACTS.COMPLETE_MARKETS as `0x${string}`,
         abi: COMPLETE_MARKETS_ABI,
         functionName: "markets",
         args: marketId !== undefined ? [BigInt(marketId)] : undefined,
         query: {
-            enabled: marketId !== undefined,
+            enabled: marketId !== undefined && CONTRACTS.COMPLETE_MARKETS !== "0x0000000000000000000000000000000000000000",
         },
     });
 
@@ -22,30 +22,59 @@ export function useMarketInfo(marketId: number | undefined) {
         functionName: "marketTokens",
         args: marketId !== undefined ? [BigInt(marketId)] : undefined,
         query: {
-            enabled: marketId !== undefined,
+            enabled: marketId !== undefined && CONTRACTS.COMPLETE_MARKETS !== "0x0000000000000000000000000000000000000000",
         },
     });
 
+    // Check if market data is valid and complete
+    // Market data comes as an array from the contract, so we need to check the structure
     if (!market) {
         return {
             market: null,
             tokens: null,
             refetch,
+            isLoading,
+            isError,
+        };
+    }
+
+    // Handle both array and object formats
+    const marketData = Array.isArray(market) ? {
+        marketId: market[0],
+        description: market[1],
+        feedId: market[2],
+        targetPrice: market[3],
+        resolutionTime: market[4],
+        isResolved: market[5],
+        outcome: market[6],
+        totalYesCollateral: market[7],
+        totalNoCollateral: market[8],
+        creator: market[9],
+    } : market;
+
+    // Check if essential fields exist
+    if (marketData.marketId === undefined || marketData.targetPrice === undefined || marketData.targetPrice === null) {
+        return {
+            market: null,
+            tokens: null,
+            refetch,
+            isLoading,
+            isError,
         };
     }
 
     return {
         market: {
-            marketId: Number(market.marketId),
-            description: market.description,
-            feedId: market.feedId,
-            targetPrice: formatEther(market.targetPrice),
-            resolutionTime: Number(market.resolutionTime),
-            isResolved: market.isResolved,
-            outcome: market.outcome,
-            totalYesCollateral: formatEther(market.totalYesCollateral),
-            totalNoCollateral: formatEther(market.totalNoCollateral),
-            creator: market.creator,
+            marketId: Number(marketData.marketId),
+            description: marketData.description || "",
+            feedId: marketData.feedId || "0x00",
+            targetPrice: formatEther(marketData.targetPrice || 0n),
+            resolutionTime: Number(marketData.resolutionTime || 0n),
+            isResolved: marketData.isResolved || false,
+            outcome: marketData.outcome || false,
+            totalYesCollateral: formatEther(marketData.totalYesCollateral || 0n),
+            totalNoCollateral: formatEther(marketData.totalNoCollateral || 0n),
+            creator: marketData.creator || "0x0000000000000000000000000000000000000000",
         },
         tokens: tokens
             ? {
@@ -54,6 +83,8 @@ export function useMarketInfo(marketId: number | undefined) {
               }
             : null,
         refetch,
+        isLoading,
+        isError,
     };
 }
 
