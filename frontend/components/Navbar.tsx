@@ -7,8 +7,10 @@ export default function Navbar() {
     return (
         <nav className="navbar bg-base-100/80 backdrop-blur-md fixed top-0 z-50 border-b border-base-300">
             <div className="navbar-start">
-                <Link href="/" className="btn btn-ghost text-xl font-black tracking-tighter font-[family-name:var(--font-space-grotesk)]">
-                    F<span className="text-primary">Universe</span>
+                <Link href="/" className="flex items-center gap-2 px-2">
+                    <span className="text-2xl font-bold text-gray-900 tracking-tight">
+                        FUniverse
+                    </span>
                 </Link>
             </div>
 

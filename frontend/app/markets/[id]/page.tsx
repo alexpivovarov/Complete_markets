@@ -182,7 +182,7 @@ export default function MarketDetailPage() {
             }
 
             const result = await response.json();
-            
+
             setSmartAccountStatus({
                 operationId: null,
                 status: result.needsMint ? 'awaiting_mint' : 'awaiting_payment',
@@ -241,18 +241,18 @@ export default function MarketDetailPage() {
         try {
             setIsCheckingPayment(true);
             const response = await fetch(`${API_BASE_URL}/api/smart-accounts/check-payment/${xrplAddress}`);
-            
+
             if (!response.ok) {
                 throw new Error('Failed to check payment status');
             }
 
             const result = await response.json();
-            
+
             if (result.hasPayment) {
                 // Refresh position
                 refetchPosition();
                 refetchBalance();
-                
+
                 // Update status based on what was found
                 if (BigInt(result.fxrpBalance || '0') > 0n && smartAccountStatus.status === 'awaiting_mint') {
                     // FXRP was minted, move to betting payment step
@@ -283,14 +283,14 @@ export default function MarketDetailPage() {
         if ((smartAccountStatus.status === 'awaiting_mint' || smartAccountStatus.status === 'awaiting_payment') && xrplAddress) {
             let pollCount = 0;
             const maxPolls = 60; // Poll for up to 10 minutes (60 * 10 seconds)
-            
+
             const interval = setInterval(async () => {
                 pollCount++;
                 if (pollCount > maxPolls) {
                     clearInterval(interval);
                     return;
                 }
-                
+
                 // Silent auto-check (no alerts)
                 try {
                     const response = await fetch(`${API_BASE_URL}/api/smart-accounts/check-payment/${xrplAddress}`);
@@ -299,7 +299,7 @@ export default function MarketDetailPage() {
                         if (result.hasPayment) {
                             refetchPosition();
                             refetchBalance();
-                            
+
                             if (BigInt(result.fxrpBalance || '0') > 0n && smartAccountStatus.status === 'awaiting_mint') {
                                 setSmartAccountStatus(prev => ({ ...prev, status: 'awaiting_payment' }));
                             } else if ((BigInt(result.yesShares || '0') > 0n || BigInt(result.noShares || '0') > 0n) && smartAccountStatus.status === 'awaiting_payment') {
@@ -349,15 +349,15 @@ export default function MarketDetailPage() {
                 <div className="text-center">
                     <h1 className="text-2xl font-bold mb-4">Market Not Found</h1>
                     <p className="text-gray-500 mb-4">
-                        {error || isMarketError 
-                            ? 'Failed to load market data. Please check if the market exists.' 
+                        {error || isMarketError
+                            ? 'Failed to load market data. Please check if the market exists.'
                             : 'Market does not exist'}
                     </p>
                     <div className="space-y-2">
                         <Link href="/markets" className="btn btn-primary rounded-full">
                             Back to Markets
                         </Link>
-                        <button 
+                        <button
                             onClick={() => {
                                 setLoading(true);
                                 setError(null);
@@ -384,7 +384,7 @@ export default function MarketDetailPage() {
                         <Link href="/markets" className="btn btn-primary rounded-full">
                             Back to Markets
                         </Link>
-                        <button 
+                        <button
                             onClick={() => {
                                 setLoading(true);
                                 setError(null);
@@ -425,47 +425,47 @@ export default function MarketDetailPage() {
                     {/* Main Content */}
                     <div className="lg:col-span-2 space-y-6">
                         {/* Market Header */}
-                        <div className="card bg-base-100 shadow-md">
-                            <div className="card-body">
-                                <div className="flex items-center gap-3 mb-4">
-                                    <span className="badge badge-primary badge-lg">{getAssetSymbol()}/USD</span>
+                        <div className="card bg-base-100 shadow-sm border border-base-300/50">
+                            <div className="card-body p-8">
+                                <div className="flex items-center gap-3 mb-6">
+                                    <span className="badge badge-sm bg-gray-100 text-gray-700 border-0 font-medium">{getAssetSymbol()}/USD</span>
                                     {market.isResolved ? (
-                                        <span className="badge badge-success">
+                                        <span className="badge badge-sm bg-green-50 text-green-700 border-0">
                                             {market.outcome ? 'YES Won' : 'NO Won'}
                                         </span>
                                     ) : (
-                                        <span className="badge badge-outline">
-                                            {daysLeft}d {hoursLeft}h left
+                                        <span className="badge badge-sm bg-gray-50 text-gray-600 border-0">
+                                            {daysLeft}d {hoursLeft}h remaining
                                         </span>
                                     )}
                                 </div>
 
-                                <h1 className="text-2xl font-bold mb-2">{market.description}</h1>
-                                <p className="text-gray-500">
-                                    This market resolves YES if the price is at or above ${parseFloat(market.targetPrice).toFixed(2)} at expiration.
+                                <h1 className="text-xl font-semibold mb-3 text-gray-900">{market.description}</h1>
+                                <p className="text-sm text-gray-600 leading-relaxed">
+                                    Resolves YES if price reaches ${parseFloat(market.targetPrice).toFixed(2)} or higher at expiration.
                                 </p>
 
                                 {/* Price Display */}
-                                <div className="flex gap-8 mt-6">
-                                    <div className="text-center">
-                                        <div className="text-4xl font-bold text-success">{(yesPrice * 100).toFixed(0)}%</div>
-                                        <div className="text-sm text-gray-500">YES Price</div>
+                                <div className="flex gap-12 mt-8 mb-6">
+                                    <div>
+                                        <div className="text-sm text-gray-500 mb-1">YES</div>
+                                        <div className="text-2xl font-semibold text-gray-900">{(yesPrice * 100).toFixed(1)}%</div>
                                     </div>
-                                    <div className="text-center">
-                                        <div className="text-4xl font-bold text-error">{(noPrice * 100).toFixed(0)}%</div>
-                                        <div className="text-sm text-gray-500">NO Price</div>
+                                    <div>
+                                        <div className="text-sm text-gray-500 mb-1">NO</div>
+                                        <div className="text-2xl font-semibold text-gray-900">{(noPrice * 100).toFixed(1)}%</div>
                                     </div>
                                 </div>
 
                                 {/* Progress Bar */}
-                                <div className="mt-6">
-                                    <div className="flex justify-between text-sm mb-2">
-                                        <span className="text-success font-medium">YES</span>
-                                        <span className="text-error font-medium">NO</span>
+                                <div className="mt-4">
+                                    <div className="flex justify-between text-xs mb-2 text-gray-500">
+                                        <span>YES</span>
+                                        <span>NO</span>
                                     </div>
-                                    <div className="w-full bg-error rounded-full h-4">
+                                    <div className="w-full bg-gray-200 rounded-full h-2">
                                         <div
-                                            className="bg-success h-4 rounded-l-full"
+                                            className="bg-gray-700 h-2 rounded-full transition-all duration-300"
                                             style={{ width: `${yesPrice * 100}%` }}
                                         />
                                     </div>
@@ -474,43 +474,43 @@ export default function MarketDetailPage() {
                         </div>
 
                         {/* Market Stats */}
-                        <div className="card bg-base-100 shadow-md">
-                            <div className="card-body">
-                                <h3 className="font-bold mb-4">Market Stats</h3>
-                                <div className="grid grid-cols-3 gap-4">
-                                    <div className="stat bg-base-200 rounded-lg p-4">
-                                        <div className="stat-title text-xs">Total Volume</div>
-                                        <div className="stat-value text-lg">${totalCollateral.toFixed(0)}</div>
+                        <div className="card bg-base-100 shadow-sm border border-base-300/50">
+                            <div className="card-body p-8">
+                                <h3 className="text-sm font-semibold mb-8 text-gray-900 uppercase tracking-wide">Market Statistics</h3>
+                                <div className="grid grid-cols-3 divide-x divide-gray-200">
+                                    <div className="pr-6">
+                                        <div className="text-xs text-gray-500 mb-3 uppercase tracking-wide">Total Volume</div>
+                                        <div className="text-3xl font-semibold text-gray-900">${totalCollateral.toFixed(0)}</div>
                                     </div>
-                                    <div className="stat bg-base-200 rounded-lg p-4">
-                                        <div className="stat-title text-xs">YES Collateral</div>
-                                        <div className="stat-value text-lg text-success">${yesCollateral.toFixed(0)}</div>
+                                    <div className="px-6">
+                                        <div className="text-xs text-gray-500 mb-3 uppercase tracking-wide">YES Collateral</div>
+                                        <div className="text-3xl font-semibold text-gray-900">${yesCollateral.toFixed(0)}</div>
                                     </div>
-                                    <div className="stat bg-base-200 rounded-lg p-4">
-                                        <div className="stat-title text-xs">NO Collateral</div>
-                                        <div className="stat-value text-lg text-error">${noCollateral.toFixed(0)}</div>
+                                    <div className="pl-6">
+                                        <div className="text-xs text-gray-500 mb-3 uppercase tracking-wide">NO Collateral</div>
+                                        <div className="text-3xl font-semibold text-gray-900">${noCollateral.toFixed(0)}</div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         {/* Resolution Info */}
-                        <div className="card bg-base-100 shadow-md">
-                            <div className="card-body">
-                                <h3 className="font-bold mb-4">Resolution</h3>
+                        <div className="card bg-base-100 shadow-sm border border-base-300/50">
+                            <div className="card-body p-8">
+                                <h3 className="text-sm font-semibold mb-6 text-gray-900">Resolution</h3>
                                 <div className="flex items-center gap-4">
-                                    <div className="badge badge-lg">FTSO Oracle</div>
-                                    <span className="text-gray-500">
-                                        Resolved automatically via Flare Time Series Oracle
+                                    <div className="badge badge-sm bg-blue-50 text-blue-700 border-0">FTSO Oracle</div>
+                                    <span className="text-sm text-gray-600">
+                                        Automatic resolution via Flare Time Series Oracle
                                     </span>
                                 </div>
-                                <p className="text-sm text-gray-400 mt-4">
+                                <p className="text-xs text-gray-500 mt-5">
                                     Expires: {new Date(market.resolutionTime * 1000).toLocaleString()}
                                 </p>
                                 {!market.isResolved && Date.now() >= market.resolutionTime * 1000 && (
                                     <button
                                         onClick={handleResolve}
-                                        className="btn btn-primary btn-sm mt-4 rounded-full"
+                                        className="btn btn-sm mt-5 bg-gray-900 text-white hover:bg-gray-800 border-0 rounded-lg"
                                     >
                                         Resolve Market
                                     </button>
@@ -521,9 +521,9 @@ export default function MarketDetailPage() {
 
                     {/* Trading Panel */}
                     <div className="space-y-6">
-                        <div className="card bg-base-100 shadow-md sticky top-24">
-                            <div className="card-body">
-                                <h3 className="font-bold mb-4">Place Bet</h3>
+                        <div className="card bg-base-100 shadow-sm border border-base-300/50 sticky top-24">
+                            <div className="card-body p-8">
+                                <h3 className="text-sm font-semibold mb-6 text-gray-900">Place Bet</h3>
 
                                 {!isConnected ? (
                                     <div className="text-center py-8">
@@ -548,33 +548,39 @@ export default function MarketDetailPage() {
                                         </div>
 
                                         {/* Outcome Selection */}
-                                        <div className="grid grid-cols-2 gap-3 mb-4">
+                                        <div className="grid grid-cols-2 gap-3 mb-6">
                                             <button
                                                 onClick={() => setSelectedOutcome('yes')}
-                                                className={`btn btn-lg ${selectedOutcome === 'yes' ? 'btn-success' : 'btn-outline'}`}
+                                                className={`btn btn-md rounded-lg border-2 transition-all ${selectedOutcome === 'yes'
+                                                    ? 'bg-gray-900 text-white border-gray-900 hover:bg-gray-800'
+                                                    : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'
+                                                    }`}
                                             >
                                                 YES
                                             </button>
                                             <button
                                                 onClick={() => setSelectedOutcome('no')}
-                                                className={`btn btn-lg ${selectedOutcome === 'no' ? 'btn-error' : 'btn-outline'}`}
+                                                className={`btn btn-md rounded-lg border-2 transition-all ${selectedOutcome === 'no'
+                                                    ? 'bg-gray-900 text-white border-gray-900 hover:bg-gray-800'
+                                                    : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'
+                                                    }`}
                                             >
                                                 NO
                                             </button>
                                         </div>
 
                                         {/* Amount Input */}
-                                        <div className="form-control mb-4">
+                                        <div className="form-control mb-6">
                                             <label className="label">
-                                                <span className="label-text">Amount (FXRP)</span>
-                                                <span className="label-text-alt">
+                                                <span className="label-text text-xs font-medium text-gray-700">Amount (FXRP)</span>
+                                                <span className="label-text-alt text-xs text-gray-500">
                                                     Balance: {parseFloat(fxrpBalance).toFixed(2)}
                                                 </span>
                                             </label>
                                             <input
                                                 type="number"
                                                 placeholder="0.00"
-                                                className="input input-bordered w-full"
+                                                className="input input-bordered w-full rounded-lg border-gray-300 focus:border-gray-900 focus:ring-1 focus:ring-gray-900"
                                                 value={amount}
                                                 onChange={(e) => setAmount(e.target.value)}
                                             />
@@ -623,17 +629,17 @@ export default function MarketDetailPage() {
                                         {/* Action Buttons */}
                                         {bettingMethod === 'direct' && (
                                             <>
-                                        <button
-                                            onClick={handleApprove}
-                                                    className="btn btn-outline btn-block mb-2 rounded-full"
+                                                <button
+                                                    onClick={handleApprove}
+                                                    className="btn btn-block mb-3 bg-white text-gray-700 border-2 border-gray-300 hover:border-gray-400 hover:bg-gray-50 rounded-lg"
                                                     disabled={isApproving || isApproved}
-                                        >
+                                                >
                                                     {isApproving ? 'Approving...' : isApproved ? 'Approved ✓' : 'Approve FXRP'}
-                                        </button>
+                                                </button>
 
-                                        <button
+                                                <button
                                                     onClick={handlePlaceBet}
-                                                    className={`btn btn-block rounded-full ${selectedOutcome === 'yes' ? 'btn-success' : 'btn-error'}`}
+                                                    className="btn btn-block bg-gray-900 text-white hover:bg-gray-800 border-0 rounded-lg"
                                                     disabled={isPlacingBet || isConfirming || !amount || !isApproved}
                                                 >
                                                     {isPlacingBet || isConfirming ? 'Processing...' : `Bet ${selectedOutcome.toUpperCase()}`}
@@ -650,7 +656,7 @@ export default function MarketDetailPage() {
                                                 >
                                                     {smartAccountStatus.status === 'preparing' ? 'Preparing...' : smartAccountStatus.status === 'awaiting_mint' || smartAccountStatus.status === 'awaiting_payment' ? 'Awaiting Payment' : `Prepare Bet`}
                                                 </button>
-                                                
+
                                                 {/* Payment Instructions */}
                                                 {smartAccountStatus.status === 'awaiting_mint' && smartAccountStatus.reservationMemo && (
                                                     <div className="mt-4 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
@@ -660,14 +666,14 @@ export default function MarketDetailPage() {
                                                                 <strong>💡 Why 1 XRP?</strong> This is the <strong>instruction fee</strong> to reserve collateral for minting. After this completes (~30 seconds), you'll send <strong>{amount} XRP</strong> to actually mint <strong>{amount} FXRP</strong> (Step 2 will appear automatically).
                                                             </div>
                                                             <p className="text-yellow-700 mb-3">Scan this QR code with Xaman app on your phone to sign:</p>
-                                                            
+
                                                             {/* QR Code */}
                                                             <div className="flex justify-center mb-3">
                                                                 <div className="bg-white p-4 rounded-lg">
-                                                                    <QRCode 
+                                                                    <QRCode
                                                                         value={generateXamanQRData(
-                                                                            smartAccountStatus.reservationOperatorAddress || '', 
-                                                                            '1', 
+                                                                            smartAccountStatus.reservationOperatorAddress || '',
+                                                                            '1',
                                                                             smartAccountStatus.reservationMemo || ''
                                                                         )}
                                                                         size={200}
@@ -675,7 +681,7 @@ export default function MarketDetailPage() {
                                                                     />
                                                                 </div>
                                                             </div>
-                                                            
+
                                                             <div className="text-center mb-3">
                                                                 <p className="text-xs text-yellow-700 font-semibold">📱 Scan with Xaman App</p>
                                                                 <p className="text-xs text-yellow-600">1. Open Xaman app</p>
@@ -683,7 +689,7 @@ export default function MarketDetailPage() {
                                                                 <p className="text-xs text-yellow-600">3. Scan the QR code above</p>
                                                                 <p className="text-xs text-yellow-600">4. Review and sign on your phone</p>
                                                             </div>
-                                                            
+
                                                             <div className="text-xs font-mono break-all bg-white p-2 rounded mt-2 space-y-2">
                                                                 <div>
                                                                     <div className="font-bold flex items-center justify-between">
@@ -717,7 +723,7 @@ export default function MarketDetailPage() {
                                                                 </div>
                                                             </div>
                                                             <p className="text-xs text-yellow-600 mt-2">⚠️ After sending, wait ~30 seconds, then send the mint payment (Step 2 will appear).</p>
-                                                            
+
                                                             {/* Check Payment Button */}
                                                             <button
                                                                 onClick={checkPaymentStatus}
@@ -738,14 +744,14 @@ export default function MarketDetailPage() {
                                                                 <strong>💡 Why 1 XRP?</strong> This is the <strong>instruction fee</strong> to trigger your bet. Your <strong>{amount} FXRP</strong> bet amount is already in your personal account (or will be after minting).
                                                             </div>
                                                             <p className="text-blue-700 mb-3">Scan this QR code with Xaman app on your phone to sign:</p>
-                                                            
+
                                                             {/* QR Code */}
                                                             <div className="flex justify-center mb-3">
                                                                 <div className="bg-white p-4 rounded-lg">
-                                                                    <QRCode 
+                                                                    <QRCode
                                                                         value={generateXamanQRData(
-                                                                            smartAccountStatus.operatorAddress || '', 
-                                                                            '1', 
+                                                                            smartAccountStatus.operatorAddress || '',
+                                                                            '1',
                                                                             smartAccountStatus.bettingMemo || ''
                                                                         )}
                                                                         size={200}
@@ -753,7 +759,7 @@ export default function MarketDetailPage() {
                                                                     />
                                                                 </div>
                                                             </div>
-                                                            
+
                                                             <div className="text-center mb-3">
                                                                 <p className="text-xs text-blue-700 font-semibold">📱 Scan with Xaman App</p>
                                                                 <p className="text-xs text-blue-600">1. Open Xaman app</p>
@@ -761,7 +767,7 @@ export default function MarketDetailPage() {
                                                                 <p className="text-xs text-blue-600">3. Scan the QR code above</p>
                                                                 <p className="text-xs text-blue-600">4. Review and sign on your phone</p>
                                                             </div>
-                                                            
+
                                                             <div className="text-xs font-mono break-all bg-white p-2 rounded mt-2 space-y-2">
                                                                 <div>
                                                                     <div className="font-bold flex items-center justify-between">
@@ -809,12 +815,12 @@ export default function MarketDetailPage() {
                                         {bettingError && (
                                             <div className="mt-4 alert alert-error">
                                                 <span>❌ {bettingError}</span>
-                                                <button 
+                                                <button
                                                     className="btn btn-sm btn-ghost"
                                                     onClick={() => setBettingError(null)}
                                                 >
                                                     ✕
-                                        </button>
+                                                </button>
                                             </div>
                                         )}
 
@@ -837,21 +843,21 @@ export default function MarketDetailPage() {
 
                         {/* Your Position */}
                         {isConnected && (
-                            <div className="card bg-base-100 shadow-md">
-                                <div className="card-body">
-                                    <h3 className="font-bold mb-4">Your Position</h3>
-                                    <div className="space-y-3">
-                                        <div className="flex justify-between">
-                                            <span className="text-success">YES Shares</span>
-                                            <span className="font-bold">{parseFloat(yesShares).toFixed(2)}</span>
+                            <div className="card bg-base-100 shadow-sm border border-base-300/50">
+                                <div className="card-body p-8">
+                                    <h3 className="text-sm font-semibold mb-6 text-gray-900 uppercase tracking-wide">Your Position</h3>
+                                    <div className="space-y-4">
+                                        <div className="flex justify-between items-center py-3 border-b border-gray-100">
+                                            <span className="text-sm text-gray-600">YES Shares</span>
+                                            <span className="text-lg font-semibold text-gray-900">{parseFloat(yesShares).toFixed(2)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-error">NO Shares</span>
-                                            <span className="font-bold">{parseFloat(noShares).toFixed(2)}</span>
+                                        <div className="flex justify-between items-center py-3 border-b border-gray-100">
+                                            <span className="text-sm text-gray-600">NO Shares</span>
+                                            <span className="text-lg font-semibold text-gray-900">{parseFloat(noShares).toFixed(2)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span>FXRP Balance</span>
-                                            <span className="font-bold">{parseFloat(fxrpBalance).toFixed(2)}</span>
+                                        <div className="flex justify-between items-center py-3">
+                                            <span className="text-sm text-gray-600">FXRP Balance</span>
+                                            <span className="text-lg font-semibold text-gray-900">{parseFloat(fxrpBalance).toFixed(2)}</span>
                                         </div>
                                     </div>
                                 </div>
