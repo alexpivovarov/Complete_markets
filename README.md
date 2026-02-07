@@ -141,9 +141,9 @@ Complete Markets is the first prediction market platform to use Flare's FAssets 
 
 1. **Minting FXRP**: Users convert XRP → FXRP through our FAssetManager contract
 2. **3-Step Confirmation**: We implemented Nick's recommended flow:
-   - ✅ Confirmation #1: Minting transaction submitted  
-   - ✅ Confirmation #2: Collateral reserved by agent
-   - ✅ Confirmation #3: FXRP received in user wallet
+    - ✅ Confirmation #1: Minting transaction submitted
+    - ✅ Confirmation #2: Collateral reserved by agent
+    - ✅ Confirmation #3: FXRP received in user wallet
 3. **Collateral Usage**: FXRP can be used across any prediction market
 4. **Redemption**: Winners can redeem FXRP → XRP at any time
 
@@ -162,16 +162,19 @@ This creates liquidity across prediction markets and enables sophisticated corre
 ### Building on Flare: FAssets Experience
 
 **What Worked Well:**
+
 - FAsset documentation clearly explained the minting flow
 - FXRP behaves like any ERC-20, making integration straightforward
 - Coston2 testnet had sufficient FXRP for testing
 
 **Challenges:**
+
 - Finding active minting agents on testnet required Discord help
 - Collateral reservation timing was initially unclear
 - Simulating the full agent flow for MVP required workarounds
 
 **Suggestions for Improvement:**
+
 - More examples of FAssets in DeFi contexts (not just basic transfers)
 - Clearer documentation on agent availability per network
 - Testnet agent with guaranteed uptime for hackathons

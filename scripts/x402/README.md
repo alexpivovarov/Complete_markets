@@ -111,12 +111,12 @@ function settlePaymentAsPayee(PaymentPayload) returns (bytes32);  // receiveWith
 
 ## API Endpoints
 
-| Endpoint | Price | Description |
-|----------|-------|-------------|
-| `GET /api/public` | Free | Public data |
-| `GET /api/premium-data` | 0.1 USDT0 | Premium data |
-| `GET /api/report` | 0.5 USDT0 | Detailed report |
-| `GET /health` | Free | Health check |
+| Endpoint                | Price     | Description     |
+| ----------------------- | --------- | --------------- |
+| `GET /api/public`       | Free      | Public data     |
+| `GET /api/premium-data` | 0.1 USDT0 | Premium data    |
+| `GET /api/report`       | 0.5 USDT0 | Detailed report |
+| `GET /health`           | Free      | Health check    |
 
 ## x402 Protocol Headers
 
@@ -124,20 +124,22 @@ function settlePaymentAsPayee(PaymentPayload) returns (bytes32);  // receiveWith
 
 ```json
 {
-  "error": "Payment Required",
-  "x402Version": "1",
-  "accepts": [{
-    "scheme": "exact",
-    "network": "flare-coston2",
-    "maxAmountRequired": "100000",
-    "payTo": "0x...",
-    "asset": "USDT0",
-    "extra": {
-      "tokenAddress": "0x...",
-      "facilitatorAddress": "0x...",
-      "chainId": 114
-    }
-  }]
+    "error": "Payment Required",
+    "x402Version": "1",
+    "accepts": [
+        {
+            "scheme": "exact",
+            "network": "flare-coston2",
+            "maxAmountRequired": "100000",
+            "payTo": "0x...",
+            "asset": "USDT0",
+            "extra": {
+                "tokenAddress": "0x...",
+                "facilitatorAddress": "0x...",
+                "chainId": 114
+            }
+        }
+    ]
 }
 ```
 
@@ -145,16 +147,16 @@ function settlePaymentAsPayee(PaymentPayload) returns (bytes32);  // receiveWith
 
 ```json
 {
-  "from": "0x...",
-  "to": "0x...",
-  "token": "0x...",
-  "value": "100000",
-  "validAfter": "1704067200",
-  "validBefore": "1704070800",
-  "nonce": "0x...",
-  "v": 28,
-  "r": "0x...",
-  "s": "0x..."
+    "from": "0x...",
+    "to": "0x...",
+    "token": "0x...",
+    "value": "100000",
+    "validAfter": "1704067200",
+    "validBefore": "1704070800",
+    "nonce": "0x...",
+    "v": 28,
+    "r": "0x...",
+    "s": "0x..."
 }
 ```
 
@@ -162,9 +164,9 @@ function settlePaymentAsPayee(PaymentPayload) returns (bytes32);  // receiveWith
 
 ```json
 {
-  "paymentId": "0x...",
-  "transactionHash": "0x...",
-  "settled": true
+    "paymentId": "0x...",
+    "transactionHash": "0x...",
+    "settled": true
 }
 ```
 
@@ -172,30 +174,30 @@ function settlePaymentAsPayee(PaymentPayload) returns (bytes32);  // receiveWith
 
 ```typescript
 const domain = {
-  name: "Mock USDT0",
-  version: "1",
-  chainId: 114,
-  verifyingContract: tokenAddress
+    name: "Mock USDT0",
+    version: "1",
+    chainId: 114,
+    verifyingContract: tokenAddress,
 };
 
 const types = {
-  TransferWithAuthorization: [
-    { name: "from", type: "address" },
-    { name: "to", type: "address" },
-    { name: "value", type: "uint256" },
-    { name: "validAfter", type: "uint256" },
-    { name: "validBefore", type: "uint256" },
-    { name: "nonce", type: "bytes32" }
-  ]
+    TransferWithAuthorization: [
+        { name: "from", type: "address" },
+        { name: "to", type: "address" },
+        { name: "value", type: "uint256" },
+        { name: "validAfter", type: "uint256" },
+        { name: "validBefore", type: "uint256" },
+        { name: "nonce", type: "bytes32" },
+    ],
 };
 
 const message = {
-  from: userAddress,
-  to: payeeAddress,
-  value: amount,
-  validAfter: Math.floor(Date.now() / 1000) - 60,
-  validBefore: Math.floor(Date.now() / 1000) + 300,
-  nonce: ethers.hexlify(ethers.randomBytes(32))
+    from: userAddress,
+    to: payeeAddress,
+    value: amount,
+    validAfter: Math.floor(Date.now() / 1000) - 60,
+    validBefore: Math.floor(Date.now() / 1000) + 300,
+    nonce: ethers.hexlify(ethers.randomBytes(32)),
 };
 
 const signature = await wallet.signTypedData(domain, types, message);
