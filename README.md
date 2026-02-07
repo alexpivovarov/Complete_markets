@@ -132,3 +132,51 @@ Once OpenZeppelin releases a fix upstream, this patch can be removed.
 - [Flare Developer Hub](https://dev.flare.network/)
 - [Hardhat Guides](https://dev.flare.network/fdc/guides/hardhat)
 - [Hardhat Docs](https://hardhat.org/docs)
+
+## FAssets Integration
+
+Complete Markets is the first prediction market platform to use Flare's FAssets protocol, enabling XRP holders to participate in DeFi.
+
+### How It Works
+
+1. **Minting FXRP**: Users convert XRP → FXRP through our FAssetManager contract
+2. **3-Step Confirmation**: We implemented Nick's recommended flow:
+   - ✅ Confirmation #1: Minting transaction submitted  
+   - ✅ Confirmation #2: Collateral reserved by agent
+   - ✅ Confirmation #3: FXRP received in user wallet
+3. **Collateral Usage**: FXRP can be used across any prediction market
+4. **Redemption**: Winners can redeem FXRP → XRP at any time
+
+### The Multiverse Innovation
+
+Our `SimpleSwap` contract enables cross-market token exchanges:
+
+```
+User holds: NO_BTC100k (betting BTC won't hit $100k)
+User swaps:  NO_BTC100k → NO_ETH10k
+Result:      Same capital, new market exposure
+```
+
+This creates liquidity across prediction markets and enables sophisticated correlation trading strategies previously impossible.
+
+### Building on Flare: FAssets Experience
+
+**What Worked Well:**
+- FAsset documentation clearly explained the minting flow
+- FXRP behaves like any ERC-20, making integration straightforward
+- Coston2 testnet had sufficient FXRP for testing
+
+**Challenges:**
+- Finding active minting agents on testnet required Discord help
+- Collateral reservation timing was initially unclear
+- Simulating the full agent flow for MVP required workarounds
+
+**Suggestions for Improvement:**
+- More examples of FAssets in DeFi contexts (not just basic transfers)
+- Clearer documentation on agent availability per network
+- Testnet agent with guaranteed uptime for hackathons
+
+### Deployed Contracts (Coston2)
+
+- FAssetManager: `0x_______________`
+- SimpleSwap: `0x_______________`
