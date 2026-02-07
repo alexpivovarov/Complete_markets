@@ -9,6 +9,7 @@ npm install
 ```
 
 Ensure you have:
+
 - Contract addresses configured in `src/lib/config/contracts.ts`
 - Access to Coston2 testnet RPC
 - A wallet with test tokens (for write operations)
@@ -25,25 +26,27 @@ npx hardhat run scripts/boringVault/readVaultInfo.ts --network coston2
 
 ### Read Operations (No Wallet Required)
 
-| Example | Description |
-|---------|-------------|
-| `readVaultInfo.ts` | Read vault metadata (name, symbol, decimals, supply) |
-| `checkUserBalance.ts` | Query user's share balance and unlock status |
-| `calculateExchangeRates.ts` | Fetch and use exchange rates for calculations |
+| Example                     | Description                                          |
+| --------------------------- | ---------------------------------------------------- |
+| `readVaultInfo.ts`          | Read vault metadata (name, symbol, decimals, supply) |
+| `checkUserBalance.ts`       | Query user's share balance and unlock status         |
+| `calculateExchangeRates.ts` | Fetch and use exchange rates for calculations        |
 
 ### Write Operations (Wallet Required)
 
-| Example | Description |
-|---------|-------------|
-| `depositWorkflow.ts` | Complete deposit flow with approval and slippage |
-| `withdrawalWorkflow.ts` | Complete withdrawal flow with unlock checks |
-| `approvalManagement.ts` | Token approval patterns and best practices |
-| `ftsoOracleIntegration.ts` | FTSO oracle integration examples |
+| Example                    | Description                                      |
+| -------------------------- | ------------------------------------------------ |
+| `depositWorkflow.ts`       | Complete deposit flow with approval and slippage |
+| `withdrawalWorkflow.ts`    | Complete withdrawal flow with unlock checks      |
+| `approvalManagement.ts`    | Token approval patterns and best practices       |
+| `ftsoOracleIntegration.ts` | FTSO oracle integration examples                 |
 
 ## Example Details
 
 ### readVaultInfo.ts
+
 Learn the basics of reading from the BoringVault contract.
+
 - Contract initialization with Hardhat/ethers
 - Reading ERC20 metadata
 - Fetching total supply
@@ -52,7 +55,9 @@ Learn the basics of reading from the BoringVault contract.
 **Key Concepts**: Contract reads, BigInt handling, formatting
 
 ### checkUserBalance.ts
+
 Query user-specific data from Vault and Teller.
+
 - Reading user's share balance
 - Checking share unlock time
 - Calculating ownership percentage
@@ -61,7 +66,9 @@ Query user-specific data from Vault and Teller.
 **Key Concepts**: User state, time handling, percentage calculations
 
 ### calculateExchangeRates.ts
+
 Work with the Accountant contract to get exchange rates.
+
 - Fetching rates for multiple assets
 - Converting shares to assets
 - Converting assets to shares
@@ -70,7 +77,9 @@ Work with the Accountant contract to get exchange rates.
 **Key Concepts**: Rate math, decimal precision, multi-asset support
 
 ### depositWorkflow.ts
+
 Complete implementation of a deposit transaction.
+
 - Checking asset allowance
 - Approving vault (not teller!)
 - Calculating minimum shares with slippage
@@ -80,7 +89,9 @@ Complete implementation of a deposit transaction.
 **Key Concepts**: Token approvals, slippage protection, transaction flow
 
 ### withdrawalWorkflow.ts
+
 Complete implementation of a withdrawal transaction.
+
 - Verifying shares are unlocked
 - Calculating expected assets
 - Setting minimum asset amount
@@ -90,7 +101,9 @@ Complete implementation of a withdrawal transaction.
 **Key Concepts**: Share locks, slippage protection, safe withdrawals
 
 ### approvalManagement.ts
+
 Advanced approval patterns and gas optimization.
+
 - Checking current allowances
 - Infinite vs. exact approvals
 - Approval revocation
@@ -99,7 +112,9 @@ Advanced approval patterns and gas optimization.
 **Key Concepts**: Gas optimization, security considerations, UX patterns
 
 ### ftsoOracleIntegration.ts
+
 Working with Flare's FTSO oracles for price feeds.
+
 - Fetching FTSO prices
 - Integrating with rate providers
 - Handling different oracle types
@@ -110,13 +125,15 @@ Working with Flare's FTSO oracles for price feeds.
 ## Code Patterns Used
 
 ### Contract Setup
-```typescript
-import { ethers } from 'hardhat';
 
-const vault = await ethers.getContractAt('BoringVault', vaultAddress);
+```typescript
+import { ethers } from "hardhat";
+
+const vault = await ethers.getContractAt("BoringVault", vaultAddress);
 ```
 
 ### Reading Contract Data
+
 ```typescript
 const totalSupply = await vault.totalSupply();
 const decimals = await vault.decimals();
@@ -124,26 +141,24 @@ const formattedSupply = ethers.formatUnits(totalSupply, decimals);
 ```
 
 ### Writing Transactions (with Wallet)
+
 ```typescript
 const [signer] = await ethers.getSigners();
 
-const tx = await teller.deposit(
-  depositAsset,
-  depositAmount,
-  minimumMint
-);
+const tx = await teller.deposit(depositAsset, depositAmount, minimumMint);
 await tx.wait();
 ```
 
 ### Error Handling
+
 ```typescript
 try {
-  const result = await vault.totalSupply();
-  console.log('Success:', result);
+    const result = await vault.totalSupply();
+    console.log("Success:", result);
 } catch (error) {
-  if (error instanceof Error) {
-    console.error('Error:', error.message);
-  }
+    if (error instanceof Error) {
+        console.error("Error:", error.message);
+    }
 }
 ```
 
@@ -160,18 +175,22 @@ Examples use addresses from `deployment-addresses.json`. This file is generated 
 ## Common Issues
 
 ### "deployment-addresses.json not found"
+
 - Deploy contracts first or ensure the file exists with valid addresses
 - Ensure you're using Coston2 testnet
 
 ### "Insufficient funds"
+
 - Get test tokens from Coston2 faucet or use the faucet() function on test tokens
 - Check you have enough FLR for gas fees
 
 ### "Transfer from failed"
+
 - Verify you're approving the **Vault**, not the Teller
 - See `depositWorkflow.ts` for correct pattern
 
 ### "Shares are locked"
+
 - Wait for share lock period to expire
 - Check `shareLockPeriod` in Teller contract
 
