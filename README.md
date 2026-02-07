@@ -133,31 +133,58 @@ Once OpenZeppelin releases a fix upstream, this patch can be removed.
 - [Hardhat Guides](https://dev.flare.network/fdc/guides/hardhat)
 - [Hardhat Docs](https://hardhat.org/docs)
 
-## FAssets Integration
+## Complete Markets - Prediction Market Platform
 
-Complete Markets is the first prediction market platform to use Flare's FAssets protocol, enabling XRP holders to participate in DeFi.
+Complete Markets is a prediction market platform built on Flare Network, leveraging FAssets (FXRP) as collateral and FTSO price feeds for trustless market resolution.
+
+### Architecture
+
+**Primary System: `CompleteMarkets.sol`**
+
+- Simple 1:1 betting with ERC20 YES/NO tokens
+- FTSO-based price resolution
+- FXRP collateral integration
+- **Status**: Production-ready for Coston2
+
+**Experimental: `PredictionMarket.sol`** (Future v2)
+
+- AMM-based single-sided betting
+- Cross-market swaps via `SimpleSwap.sol`
+- **Status**: Localhost testing only
 
 ### How It Works
 
-1. **Minting FXRP**: Users convert XRP → FXRP through our FAssetManager contract
-2. **3-Step Confirmation**: We implemented Nick's recommended flow:
+1. **Minting FXRP**: Users convert XRP → FXRP through Flare's FAssets system
+2. **3-Step Confirmation Flow**:
     - ✅ Confirmation #1: Minting transaction submitted
     - ✅ Confirmation #2: Collateral reserved by agent
     - ✅ Confirmation #3: FXRP received in user wallet
-3. **Collateral Usage**: FXRP can be used across any prediction market
-4. **Redemption**: Winners can redeem FXRP → XRP at any time
+3. **Create Markets**: Anyone can create prediction markets with FTSO price feeds
+4. **Place Bets**: Use FXRP to bet YES or NO on price movements
+5. **Resolution**: Markets resolve automatically using FTSO price data
+6. **Redemption**: Winners redeem their shares for FXRP
 
-### The Multiverse Innovation
+### Quick Start
 
-Our `SimpleSwap` contract enables cross-market token exchanges:
+```bash
+# 1. Install dependencies
+npm install
 
+# 2. Configure environment
+cp .env.example .env
+# Add your PRIVATE_KEY to .env
+
+# 3. Deploy to Coston2
+npx hardhat run scripts/deploy_complete_markets.ts --network coston2
+
+# 4. Test the system
+npx hardhat run scripts/completeMarkets/test_create_market.ts --network coston2
+npx hardhat run scripts/completeMarkets/test_place_bet.ts --network coston2
 ```
-User holds: NO_BTC100k (betting BTC won't hit $100k)
-User swaps:  NO_BTC100k → NO_ETH10k
-Result:      Same capital, new market exposure
-```
 
-This creates liquidity across prediction markets and enables sophisticated correlation trading strategies previously impossible.
+### Testing Guide
+
+See [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) for detailed testing instructions.
 
 ### Building on Flare: FAssets Experience
 
@@ -181,5 +208,4 @@ This creates liquidity across prediction markets and enables sophisticated corre
 
 ### Deployed Contracts (Coston2)
 
-- FAssetManager: `0x_______________`
-- SimpleSwap: `0x_______________`
+See `scripts/completeMarkets/deploys.ts` for current deployment addresses.
