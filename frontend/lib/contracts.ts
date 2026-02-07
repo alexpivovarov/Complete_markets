@@ -1,128 +1,123 @@
 // Contract Addresses (Coston2 Testnet)
 // Update these after deployment
 export const CONTRACTS = {
-    PREDICTION_MARKET:
-        process.env.NEXT_PUBLIC_PREDICTION_MARKET_ADDRESS || "0x0000000000000000000000000000000000000000",
-    MOCK_FXRP: process.env.NEXT_PUBLIC_MOCK_FXRP_ADDRESS || "0x0000000000000000000000000000000000000000",
-    MOCK_FTSO: process.env.NEXT_PUBLIC_MOCK_FTSO_ADDRESS || "0x0000000000000000000000000000000000000000",
+    COMPLETE_MARKETS:
+        process.env.NEXT_PUBLIC_COMPLETE_MARKETS_ADDRESS || "0x0000000000000000000000000000000000000000",
+    FXRP: process.env.NEXT_PUBLIC_FXRP_ADDRESS || "0x5905Dc2Bb8c8580b89635c2eC2C54A3C5A80B106",
 } as const;
 
-// PredictionMarket ABI (key functions)
-export const PREDICTION_MARKET_ABI = [
+// API Base URL
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
+// CompleteMarkets ABI (key functions)
+export const COMPLETE_MARKETS_ABI = [
     // Read Functions
     {
-        inputs: [{ name: "user", type: "address" }],
-        name: "getMyPosition",
+        inputs: [],
+        name: "marketCount",
+        outputs: [{ name: "", type: "uint256" }],
+        stateMutability: "view",
+        type: "function",
+    },
+    {
+        inputs: [{ name: "", type: "uint256" }],
+        name: "markets",
         outputs: [
-            { name: "yes", type: "uint256" },
-            { name: "no", type: "uint256" },
+            { name: "marketId", type: "uint256" },
+            { name: "description", type: "string" },
+            { name: "feedId", type: "bytes21" },
+            { name: "targetPrice", type: "uint256" },
+            { name: "resolutionTime", type: "uint256" },
+            { name: "isResolved", type: "bool" },
+            { name: "outcome", type: "bool" },
+            { name: "totalYesCollateral", type: "uint256" },
+            { name: "totalNoCollateral", type: "uint256" },
+            { name: "creator", type: "address" },
         ],
         stateMutability: "view",
         type: "function",
     },
     {
-        inputs: [],
-        name: "symbol",
-        outputs: [{ name: "", type: "string" }],
+        inputs: [{ name: "", type: "uint256" }],
+        name: "marketTokens",
+        outputs: [
+            { name: "yesToken", type: "address" },
+            { name: "noToken", type: "address" },
+        ],
         stateMutability: "view",
         type: "function",
     },
     {
-        inputs: [],
-        name: "targetPrice",
+        inputs: [
+            { name: "", type: "address" },
+            { name: "", type: "uint256" },
+        ],
+        name: "yesShares",
         outputs: [{ name: "", type: "uint256" }],
         stateMutability: "view",
         type: "function",
     },
     {
-        inputs: [],
-        name: "expiration",
+        inputs: [
+            { name: "", type: "address" },
+            { name: "", type: "uint256" },
+        ],
+        name: "noShares",
         outputs: [{ name: "", type: "uint256" }],
         stateMutability: "view",
         type: "function",
     },
     {
-        inputs: [],
-        name: "resolved",
-        outputs: [{ name: "", type: "bool" }],
+        inputs: [{ name: "", type: "bytes21" }],
+        name: "getCurrentPrice",
+        outputs: [{ name: "price", type: "uint256" }],
         stateMutability: "view",
         type: "function",
     },
     {
         inputs: [],
-        name: "outcome",
-        outputs: [{ name: "", type: "bool" }],
-        stateMutability: "view",
-        type: "function",
-    },
-    {
-        inputs: [{ name: "", type: "address" }],
-        name: "yesBalances",
-        outputs: [{ name: "", type: "uint256" }],
-        stateMutability: "view",
-        type: "function",
-    },
-    {
-        inputs: [{ name: "", type: "address" }],
-        name: "noBalances",
-        outputs: [{ name: "", type: "uint256" }],
+        name: "collateralToken",
+        outputs: [{ name: "", type: "address" }],
         stateMutability: "view",
         type: "function",
     },
     // Write Functions
     {
-        inputs: [{ name: "amount", type: "uint256" }],
-        name: "mintPairs",
+        inputs: [
+            { name: "description", type: "string" },
+            { name: "feedId", type: "bytes21" },
+            { name: "targetPrice", type: "uint256" },
+            { name: "resolutionTime", type: "uint256" },
+        ],
+        name: "createMarket",
+        outputs: [{ name: "marketId", type: "uint256" }],
+        stateMutability: "nonpayable",
+        type: "function",
+    },
+    {
+        inputs: [
+            { name: "marketId", type: "uint256" },
+            { name: "isYes", type: "bool" },
+            { name: "collateralAmount", type: "uint256" },
+        ],
+        name: "placeBet",
         outputs: [],
         stateMutability: "nonpayable",
         type: "function",
     },
     {
-        inputs: [{ name: "amount", type: "uint256" }],
-        name: "redeemPairs",
+        inputs: [{ name: "marketId", type: "uint256" }],
+        name: "resolveMarket",
         outputs: [],
         stateMutability: "nonpayable",
         type: "function",
     },
     {
         inputs: [
-            { name: "isYes", type: "bool" },
-            { name: "investmentAmount", type: "uint256" },
-            { name: "minOutcomeTokens", type: "uint256" },
+            { name: "marketId", type: "uint256" },
+            { name: "shares", type: "uint256" },
         ],
-        name: "buy",
-        outputs: [],
-        stateMutability: "nonpayable",
-        type: "function",
-    },
-    {
-        inputs: [
-            { name: "isYes", type: "bool" },
-            { name: "amountToSell", type: "uint256" },
-            { name: "minCollateralOut", type: "uint256" },
-        ],
-        name: "sell",
-        outputs: [],
-        stateMutability: "nonpayable",
-        type: "function",
-    },
-    {
-        inputs: [{ name: "amount", type: "uint256" }],
-        name: "addLiquidity",
-        outputs: [],
-        stateMutability: "nonpayable",
-        type: "function",
-    },
-    {
-        inputs: [],
-        name: "resolveValues",
-        outputs: [],
-        stateMutability: "nonpayable",
-        type: "function",
-    },
-    {
-        inputs: [],
-        name: "claim",
+        name: "redeemShares",
         outputs: [],
         stateMutability: "nonpayable",
         type: "function",
@@ -131,9 +126,12 @@ export const PREDICTION_MARKET_ABI = [
     {
         anonymous: false,
         inputs: [
-            { indexed: false, name: "symbol", type: "string" },
+            { indexed: true, name: "marketId", type: "uint256" },
+            { indexed: true, name: "creator", type: "address" },
+            { indexed: false, name: "description", type: "string" },
+            { indexed: false, name: "feedId", type: "bytes21" },
             { indexed: false, name: "targetPrice", type: "uint256" },
-            { indexed: false, name: "expiration", type: "uint256" },
+            { indexed: false, name: "resolutionTime", type: "uint256" },
         ],
         name: "MarketCreated",
         type: "event",
@@ -141,8 +139,21 @@ export const PREDICTION_MARKET_ABI = [
     {
         anonymous: false,
         inputs: [
+            { indexed: true, name: "marketId", type: "uint256" },
+            { indexed: true, name: "user", type: "address" },
+            { indexed: false, name: "isYes", type: "bool" },
+            { indexed: false, name: "collateralAmount", type: "uint256" },
+            { indexed: false, name: "shares", type: "uint256" },
+        ],
+        name: "BetPlaced",
+        type: "event",
+    },
+    {
+        anonymous: false,
+        inputs: [
+            { indexed: true, name: "marketId", type: "uint256" },
             { indexed: false, name: "outcome", type: "bool" },
-            { indexed: false, name: "price", type: "uint256" },
+            { indexed: false, name: "finalPrice", type: "uint256" },
         ],
         name: "MarketResolved",
         type: "event",

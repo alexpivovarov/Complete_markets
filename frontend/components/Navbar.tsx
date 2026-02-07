@@ -20,6 +20,11 @@ export default function Navbar() {
                         </Link>
                     </li>
                     <li>
+                        <Link href="/mint" className="font-medium">
+                            Mint FXRP
+                        </Link>
+                    </li>
+                    <li>
                         <Link href="/portfolio" className="font-medium">
                             Portfolio
                         </Link>

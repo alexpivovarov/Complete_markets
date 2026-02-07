@@ -1,59 +1,35 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { useAccount } from 'wagmi';
-import { useUserPosition, useFxrpBalance, useClaim } from '@/hooks/usePredictionMarket';
+import { useFxrpBalance, useRedeemShares, fetchMarkets } from '@/hooks/useCompleteMarkets';
 import Link from 'next/link';
 
-// Demo positions - in production would come from contract events/indexer
-const DEMO_POSITIONS = [
-    {
-        marketId: 'btc-100k',
-        question: 'Will BTC reach $100,000?',
-        symbol: 'BTC',
-        outcome: 'YES',
-        shares: '100',
-        avgPrice: '0.55',
-        currentPrice: '0.65',
-        pnl: '+18.18%',
-        pnlPositive: true,
-    },
-    {
-        marketId: 'xrp-2',
-        question: 'Will XRP reach $2.00?',
-        symbol: 'XRP',
-        outcome: 'NO',
-        shares: '50',
-        avgPrice: '0.35',
-        currentPrice: '0.28',
-        pnl: '+25.00%',
-        pnlPositive: true,
-    },
-];
-
-const DEMO_HISTORY = [
-    {
-        type: 'BUY',
-        market: 'BTC $100K',
-        outcome: 'YES',
-        amount: '100',
-        price: '0.55',
-        date: '2025-01-15',
-    },
-    {
-        type: 'SELL',
-        market: 'ETH $5K',
-        outcome: 'NO',
-        amount: '25',
-        price: '0.60',
-        date: '2025-01-14',
-    },
-];
 
 export default function PortfolioPage() {
     const { address, isConnected } = useAccount();
-    const { yesBalance, noBalance } = useUserPosition(address);
     const { balance: fxrpBalance } = useFxrpBalance(address);
-    const { claim, isPending: isClaiming } = useClaim();
+    const { redeemShares, isPending: isRedeeming } = useRedeemShares();
+    const [markets, setMarkets] = useState<any[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        if (isConnected) {
+            const loadMarkets = async () => {
+                try {
+                    const data = await fetchMarkets();
+                    setMarkets(data);
+                } catch (err) {
+                    console.error('Failed to load markets:', err);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            loadMarkets();
+        } else {
+            setLoading(false);
+        }
+    }, [isConnected]);
 
     if (!isConnected) {
         return (
@@ -82,69 +58,85 @@ export default function PortfolioPage() {
                     </div>
                     <div className="card bg-base-100 shadow-md">
                         <div className="card-body">
-                            <div className="stat-title text-xs">Active Positions</div>
-                            <div className="stat-value text-2xl">{DEMO_POSITIONS.length}</div>
-                            <div className="stat-desc">Across markets</div>
+                            <div className="stat-title text-xs">Active Markets</div>
+                            <div className="stat-value text-2xl">
+                                {markets.filter((m) => !m.isResolved).length}
+                            </div>
+                            <div className="stat-desc">With positions</div>
                         </div>
                     </div>
                     <div className="card bg-base-100 shadow-md">
                         <div className="card-body">
-                            <div className="stat-title text-xs">Total Value</div>
-                            <div className="stat-value text-2xl">$247.50</div>
-                            <div className="stat-desc text-success">+12.5%</div>
+                            <div className="stat-title text-xs">Resolved Markets</div>
+                            <div className="stat-value text-2xl">
+                                {markets.filter((m) => m.isResolved).length}
+                            </div>
+                            <div className="stat-desc">Ready to redeem</div>
                         </div>
                     </div>
                     <div className="card bg-base-100 shadow-md">
                         <div className="card-body">
-                            <div className="stat-title text-xs">Claimable</div>
-                            <div className="stat-value text-2xl text-success">$0</div>
-                            <div className="stat-desc">From resolved markets</div>
+                            <div className="stat-title text-xs">Total Markets</div>
+                            <div className="stat-value text-2xl">{markets.length}</div>
+                            <div className="stat-desc">All markets</div>
                         </div>
                     </div>
                 </div>
 
-                {/* Active Positions */}
+                {/* Your Markets */}
                 <div className="card bg-base-100 shadow-md mb-8">
                     <div className="card-body">
-                        <h2 className="card-title mb-4">Active Positions</h2>
+                        <h2 className="card-title mb-4">Your Markets</h2>
 
-                        {DEMO_POSITIONS.length > 0 ? (
+                        {loading ? (
+                            <div className="text-center py-8">
+                                <span className="loading loading-spinner"></span>
+                                <p className="mt-4 text-gray-500">Loading markets...</p>
+                            </div>
+                        ) : markets.length > 0 ? (
                             <div className="overflow-x-auto">
                                 <table className="table">
                                     <thead>
                                         <tr>
-                                            <th>Market</th>
-                                            <th>Position</th>
-                                            <th>Shares</th>
-                                            <th>Avg Price</th>
-                                            <th>Current</th>
-                                            <th>P&L</th>
+                                            <th>Market ID</th>
+                                            <th>Description</th>
+                                            <th>Status</th>
+                                            <th>Target Price</th>
+                                            <th>Resolution Time</th>
                                             <th>Action</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {DEMO_POSITIONS.map((position, i) => (
-                                            <tr key={i}>
+                                        {markets.map((market) => (
+                                            <tr key={market.marketId}>
+                                                <td className="font-mono text-sm">{market.marketId}</td>
                                                 <td>
-                                                    <Link href={`/markets/${position.marketId}`} className="link link-hover">
-                                                        <div className="font-medium">{position.question}</div>
-                                                        <div className="text-sm text-gray-500">{position.symbol}/USD</div>
+                                                    <Link
+                                                        href={`/markets/${market.marketId}`}
+                                                        className="link link-hover"
+                                                    >
+                                                        {market.description}
                                                     </Link>
                                                 </td>
                                                 <td>
-                                                    <span className={`badge ${position.outcome === 'YES' ? 'badge-success' : 'badge-error'}`}>
-                                                        {position.outcome}
-                                                    </span>
+                                                    {market.isResolved ? (
+                                                        <span className="badge badge-success">
+                                                            {market.outcome ? 'YES Won' : 'NO Won'}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="badge badge-outline">Active</span>
+                                                    )}
                                                 </td>
-                                                <td>{position.shares}</td>
-                                                <td>${position.avgPrice}</td>
-                                                <td>${position.currentPrice}</td>
-                                                <td className={position.pnlPositive ? 'text-success' : 'text-error'}>
-                                                    {position.pnl}
+                                                <td>${parseFloat(market.targetPrice).toFixed(2)}</td>
+                                                <td className="text-sm text-gray-500">
+                                                    {new Date(market.resolutionTime * 1000).toLocaleString()}
                                                 </td>
                                                 <td>
-                                                    <Link href={`/markets/${position.marketId}`} className="btn btn-sm btn-outline">
-                                                        Trade
+                                                    <Link
+                                                        href={`/markets/${market.marketId}`}
+                                                        className="btn btn-sm btn-outline rounded-full"
+                                                    >
+                                                        View
                                                     </Link>
                                                 </td>
                                             </tr>
@@ -154,54 +146,10 @@ export default function PortfolioPage() {
                             </div>
                         ) : (
                             <div className="text-center py-8">
-                                <p className="text-gray-500 mb-4">No active positions</p>
-                                <Link href="/markets" className="btn btn-primary">
+                                <p className="text-gray-500 mb-4">No markets found</p>
+                                <Link href="/markets" className="btn btn-primary rounded-full">
                                     Browse Markets
                                 </Link>
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                {/* Transaction History */}
-                <div className="card bg-base-100 shadow-md">
-                    <div className="card-body">
-                        <h2 className="card-title mb-4">Recent Activity</h2>
-
-                        {DEMO_HISTORY.length > 0 ? (
-                            <div className="overflow-x-auto">
-                                <table className="table">
-                                    <thead>
-                                        <tr>
-                                            <th>Type</th>
-                                            <th>Market</th>
-                                            <th>Outcome</th>
-                                            <th>Amount</th>
-                                            <th>Price</th>
-                                            <th>Date</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {DEMO_HISTORY.map((tx, i) => (
-                                            <tr key={i}>
-                                                <td>
-                                                    <span className={`badge ${tx.type === 'BUY' ? 'badge-success' : 'badge-warning'} badge-sm`}>
-                                                        {tx.type}
-                                                    </span>
-                                                </td>
-                                                <td>{tx.market}</td>
-                                                <td>{tx.outcome}</td>
-                                                <td>{tx.amount} FXRP</td>
-                                                <td>${tx.price}</td>
-                                                <td className="text-gray-500">{tx.date}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        ) : (
-                            <div className="text-center py-8">
-                                <p className="text-gray-500">No transaction history</p>
                             </div>
                         )}
                     </div>
