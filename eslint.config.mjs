@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 const gitignorePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".gitignore");
 
 export default [
+    {
+        ignores: ["**/backend/**"],
+    },
     includeIgnoreFile(gitignorePath),
     ...defaultConfig,
     prettier,

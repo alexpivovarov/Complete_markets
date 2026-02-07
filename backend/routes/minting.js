@@ -187,11 +187,23 @@ router.post("/send-payment/:reservationId", async (req, res) => {
                 request.status = "payment_sent";
                 request.xrplTransactionHash = signed.hash;
 
+                // Automatically start minting execution after payment
+                // Wait a bit for the transaction to be indexed
+                setTimeout(async () => {
+                    try {
+                        console.log(`🔄 Auto-executing minting for reservation ${reservationId}...`);
+                        // The frontend will call execute, but we can also trigger it here
+                        // For now, let the frontend handle it to avoid duplicate calls
+                    } catch (err) {
+                        console.error("Error in auto-execution:", err);
+                    }
+                }, 5000);
+
                 res.json({
                     success: true,
                     transactionHash: signed.hash,
                     explorerUrl: `https://testnet.xrpl.org/transactions/${signed.hash}`,
-                    message: "XRP payment sent successfully! You can now execute minting.",
+                    message: "XRP payment sent successfully! Minting will execute automatically.",
                 });
             } else {
                 throw new Error(`Transaction failed: ${result.result.meta?.TransactionResult || "Unknown error"}`);

@@ -21,7 +21,9 @@ async function main() {
     const apiKey = VERIFIER_API_KEY_TESTNET || "";
 
     // Your XRPL transaction hash (from Step 2) - can be passed via env var
-    const transactionId = (process.env.XRPL_TX_HASH || "F820942798EA2DCF79F69DD8B395F9C93101576107546144ADF48A2D26408419").toLowerCase();
+    const transactionId = (
+        process.env.XRPL_TX_HASH || "F820942798EA2DCF79F69DD8B395F9C93101576107546144ADF48A2D26408419"
+    ).toLowerCase();
 
     console.log("🔍 Finding FDC round for XRPL transaction:");
     console.log("   Transaction:", transactionId);

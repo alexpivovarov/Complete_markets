@@ -1,4 +1,4 @@
-import { run, web3 } from "hardhat";
+import { web3 } from "hardhat";
 import { getAssetManagerFXRP } from "../utils/getters";
 import { prepareAttestationRequestBase, retrieveDataAndProofBase } from "../utils/fdc";
 import { IAssetManagerInstance } from "../../typechain-types";
@@ -10,7 +10,9 @@ import { logEvents } from "../utils/core";
 const { COSTON2_DA_LAYER_URL, VERIFIER_URL_TESTNET, VERIFIER_API_KEY_TESTNET } = process.env;
 
 // Updated with your reservation details - can be passed via env var
-const COLLATERAL_RESERVATION_ID = process.env.COLLATERAL_RESERVATION_ID ? parseInt(process.env.COLLATERAL_RESERVATION_ID) : 25923557;
+const COLLATERAL_RESERVATION_ID = process.env.COLLATERAL_RESERVATION_ID
+    ? parseInt(process.env.COLLATERAL_RESERVATION_ID)
+    : 25923557;
 
 // FDC round id - you'll need to find this after the XRPL transaction is processed
 // This will be updated after you run the prepareRequest step
@@ -23,7 +25,9 @@ const verifierUrlBase = VERIFIER_URL_TESTNET;
 const urlTypeBase = "xrp";
 
 // Your XRPL transaction hash (from Step 2) - can be passed via env var
-const transactionId = (process.env.XRPL_TX_HASH || "F820942798EA2DCF79F69DD8B395F9C93101576107546144ADF48A2D26408419").toLowerCase();
+const transactionId = (
+    process.env.XRPL_TX_HASH || "F820942798EA2DCF79F69DD8B395F9C93101576107546144ADF48A2D26408419"
+).toLowerCase();
 const inUtxo = "0";
 const utxo = "0";
 
@@ -200,15 +204,15 @@ async function main() {
 
         // Parse execute minting log events
         parseEvents(receipt);
-        
+
         // Verify balance change to confirm success
         const balanceAfter = await fxrpToken.balanceOf(signer.address);
         const balanceDiff = balanceAfter - balanceBefore;
         const balanceDiffFormatted = ethers.formatUnits(balanceDiff, decimals);
-        
+
         console.log(`\n💰 Balance after: ${ethers.formatUnits(balanceAfter, decimals)} FXRP`);
         console.log(`   Change: ${balanceDiffFormatted} FXRP`);
-        
+
         if (balanceDiff > 0n) {
             console.log(`\n✅ Minting confirmed! You received ${balanceDiffFormatted} FXRP`);
             console.log(`   Transaction: https://coston2-explorer.flare.network/tx/${txHash}`);
@@ -219,13 +223,13 @@ async function main() {
         // Extract transaction hash from error if available
         txHash = error.tx || error.transactionHash;
         receipt = error.receipt;
-        
+
         console.error("⚠️  Transaction reported as failed by truffle-contract");
         console.error("   Error:", error.message);
         if (txHash) {
             console.log("   Transaction hash:", txHash);
         }
-        
+
         // Verify actual on-chain status
         if (txHash) {
             console.log("\n🔍 Verifying transaction on-chain...");
@@ -236,15 +240,15 @@ async function main() {
                     console.log("   Block Number:", onChainReceipt.blockNumber);
                     console.log("   Status:", onChainReceipt.status === 1 ? "✅ SUCCESS" : "❌ FAILED");
                     console.log("   Gas Used:", onChainReceipt.gasUsed.toString());
-                    
+
                     // Check balance change
                     const balanceAfter = await fxrpToken.balanceOf(signer.address);
                     const balanceDiff = balanceAfter - balanceBefore;
                     const balanceDiffFormatted = ethers.formatUnits(balanceDiff, decimals);
-                    
+
                     console.log(`\n💰 Balance after: ${ethers.formatUnits(balanceAfter, decimals)} FXRP`);
                     console.log(`   Change: ${balanceDiffFormatted} FXRP`);
-                    
+
                     if (onChainReceipt.status === 1 || balanceDiff > 0n) {
                         console.log("\n✅ TRANSACTION ACTUALLY SUCCEEDED!");
                         console.log(`   You received ${balanceDiffFormatted} FXRP`);
@@ -256,7 +260,7 @@ async function main() {
                 console.log("   ⚠️  Could not verify on-chain:", verifyError.message);
             }
         }
-        
+
         // If we get here, transaction likely failed
         console.error("\n❌ Transaction failed!");
         if (error.data) {
