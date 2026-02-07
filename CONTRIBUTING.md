@@ -70,14 +70,14 @@ This project enforces consistent code style through automated tooling. All code 
 
 #### Naming Conventions
 
-| Element              | Convention   | Example                         |
-| -------------------- | ------------ | ------------------------------- |
-| Contracts            | CamelCase    | `FTSOConsumer`                  |
-| Events               | camelCase    | `priceUpdated`                  |
-| Functions            | mixedCase    | `getPrice()`, `updateFeed()`    |
-| Constants            | SNAKE_CASE   | `MAX_SUPPLY`, `DEFAULT_TIMEOUT` |
-| Immutable variables  | SNAKE_CASE   | `OWNER`, `DECIMALS`             |
-| State variables      | mixedCase    | `totalSupply`, `feedId`         |
+| Element             | Convention | Example                         |
+| ------------------- | ---------- | ------------------------------- |
+| Contracts           | CamelCase  | `FTSOConsumer`                  |
+| Events              | camelCase  | `priceUpdated`                  |
+| Functions           | mixedCase  | `getPrice()`, `updateFeed()`    |
+| Constants           | SNAKE_CASE | `MAX_SUPPLY`, `DEFAULT_TIMEOUT` |
+| Immutable variables | SNAKE_CASE | `OWNER`, `DECIMALS`             |
+| State variables     | mixedCase  | `totalSupply`, `feedId`         |
 
 #### Formatting Rules
 
@@ -153,16 +153,16 @@ yarn format:fix && yarn lint:fix
 
 #### Individual Commands
 
-| Command                      | Description                    |
-| ---------------------------- | ------------------------------ |
-| `yarn format:check-solidity` | Check Solidity formatting      |
-| `yarn format:fix-solidity`   | Fix Solidity formatting        |
-| `yarn format:check-typescript` | Check TypeScript formatting  |
-| `yarn format:fix-typescript` | Fix TypeScript formatting      |
-| `yarn lint:check-solidity`   | Check Solidity linting         |
-| `yarn lint:fix-solidity`     | Fix Solidity linting           |
-| `yarn lint:check-typescript` | Check TypeScript linting       |
-| `yarn lint:fix-typescript`   | Fix TypeScript linting         |
+| Command                        | Description                 |
+| ------------------------------ | --------------------------- |
+| `yarn format:check-solidity`   | Check Solidity formatting   |
+| `yarn format:fix-solidity`     | Fix Solidity formatting     |
+| `yarn format:check-typescript` | Check TypeScript formatting |
+| `yarn format:fix-typescript`   | Fix TypeScript formatting   |
+| `yarn lint:check-solidity`     | Check Solidity linting      |
+| `yarn lint:fix-solidity`       | Fix Solidity linting        |
+| `yarn lint:check-typescript`   | Check TypeScript linting    |
+| `yarn lint:fix-typescript`     | Fix TypeScript linting      |
 
 ## Pre-Commit Hooks
 
@@ -205,16 +205,16 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/) format:
 
 ### Types
 
-| Type       | Description                              |
-| ---------- | ---------------------------------------- |
-| `feat`     | New feature or example                   |
-| `fix`      | Bug fix                                  |
-| `docs`     | Documentation changes                    |
-| `chore`    | Maintenance, dependencies, config        |
-| `refactor` | Code refactoring (no feature change)     |
-| `style`    | Code style changes (formatting, etc.)    |
-| `test`     | Adding or updating tests                 |
-| `ci`       | CI/CD changes                            |
+| Type       | Description                           |
+| ---------- | ------------------------------------- |
+| `feat`     | New feature or example                |
+| `fix`      | Bug fix                               |
+| `docs`     | Documentation changes                 |
+| `chore`    | Maintenance, dependencies, config     |
+| `refactor` | Code refactoring (no feature change)  |
+| `style`    | Code style changes (formatting, etc.) |
+| `test`     | Adding or updating tests              |
+| `ci`       | CI/CD changes                         |
 
 ### Scope (Optional)
 
@@ -241,20 +241,22 @@ refactor(script): extract common utilities
 ### Before Submitting
 
 1. **Compile contracts**:
-   ```bash
-   yarn hardhat compile
-   ```
+
+    ```bash
+    yarn hardhat compile
+    ```
 
 2. **Run format and lint checks**:
-   ```bash
-   yarn format:check
-   yarn lint:check
-   ```
+
+    ```bash
+    yarn format:check
+    yarn lint:check
+    ```
 
 3. **Test your changes** (if applicable):
-   ```bash
-   yarn hardhat run scripts/your-script.ts --network coston2
-   ```
+    ```bash
+    yarn hardhat run scripts/your-script.ts --network coston2
+    ```
 
 ### PR Requirements
 
@@ -309,22 +311,23 @@ How were these changes tested?
 ## Environment Setup
 
 1. Copy the example environment file:
-   ```bash
-   cp .env.example .env
-   ```
+
+    ```bash
+    cp .env.example .env
+    ```
 
 2. Configure required variables:
-   - `PRIVATE_KEY` - Your wallet private key (never commit this)
-   - API keys as needed for your work
+    - `PRIVATE_KEY` - Your wallet private key (never commit this)
+    - API keys as needed for your work
 
 ## Supported Networks
 
-| Network   | Chain ID | Type     |
-| --------- | -------- | -------- |
-| Coston    | 16       | Testnet  |
-| Coston2   | 114      | Testnet  |
-| Songbird  | 19       | Canary   |
-| Flare     | 14       | Mainnet  |
+| Network  | Chain ID | Type    |
+| -------- | -------- | ------- |
+| Coston   | 16       | Testnet |
+| Coston2  | 114      | Testnet |
+| Songbird | 19       | Canary  |
+| Flare    | 14       | Mainnet |
 
 ## Getting Help
 

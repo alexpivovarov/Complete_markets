@@ -1,12 +1,13 @@
 Here is a simple, clean `README.md` for your script.
 
-***
+---
 
 # Flare Smart Account Bridge Script
 
 This script automates the process of bridging **FXRP** from the Flare Testnet (Coston2) to Sepolia via **LayerZero**, triggered entirely by an **XRPL** payment.
 
 It handles the entire lifecycle:
+
 1.  **Account Discovery:** Finds or creates your Flare Personal Account derived from your XRPL address.
 2.  **Auto-Minting:** If you lack FXRP, it automates the reservation and collateral transfer on XRPL to mint FTestXRP.
 3.  **Gas Funding:** Automatically tops up your Smart Account with C2FLR (Gas) if needed.
@@ -20,12 +21,14 @@ It handles the entire lifecycle:
 ## Setup
 
 1.  **Install Dependencies:**
+
     ```bash
     yarn install
     ```
 
 2.  **Configure Environment:**
     Create a `.env` file in the root directory and add the following:
+
     ```env
     # Your EVM/Flare Private Key (Must hold C2FLR to pay for registration/gas)
     PRIVATE_KEY=0x...

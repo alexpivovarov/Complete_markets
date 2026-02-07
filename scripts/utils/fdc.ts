@@ -1,12 +1,7 @@
 import hre, { ethers } from "hardhat";
 import { toUtf8HexString, sleep } from "./core";
-import { getContractAddressByName, getFlareSystemsManager, getFdcHub, getRelay, getFdcVerification } from "./getters";
-import {
-    IFlareSystemsManagerInstance,
-    IFdcRequestFeeConfigurationsInstance,
-    IRelayInstance,
-    IFdcVerificationInstance,
-} from "../../typechain-types";
+import { getContractAddressByName, getFlareSystemsManager, getFdcHub } from "./getters";
+import { IFlareSystemsManagerInstance, IFdcRequestFeeConfigurationsInstance } from "../../typechain-types";
 
 const FdcRequestFeeConfigurations = artifacts.require("IFdcRequestFeeConfigurations");
 
@@ -88,62 +83,188 @@ export async function submitAttestationRequest(abiEncodedRequest: string) {
     return roundId;
 }
 
-export async function postRequestToDALayer(url: string, request: any, watchStatus: boolean = false) {
+export async function postRequestToDALayer(
+    url: string,
+    request: any,
+    watchStatus: boolean = false,
+    apiKey?: string,
+    attemptNumber?: number
+) {
+    const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        accept: "application/json",
+    };
+
+    // Always add API key (testnet uses public key)
+    const finalApiKey = apiKey || "00000000-0000-0000-0000-000000000000";
+    headers["x-api-key"] = finalApiKey;
+
+    // Log request details for debugging
+    if (attemptNumber !== undefined) {
+        console.log(`\n📡 DA Layer Request (Attempt ${attemptNumber}):`);
+        console.log(`   URL: ${url}`);
+        console.log(`   Headers: x-api-key=${finalApiKey.substring(0, 8)}...`);
+        console.log(`   Round ID: ${request.votingRoundId}`);
+        console.log(`   Request Bytes: ${request.requestBytes.substring(0, 50)}...`);
+    }
+
     const response = await fetch(url, {
         method: "POST",
-        headers: {
-            //   "X-API-KEY": "",
-            "Content-Type": "application/json",
-        },
+        headers,
         body: JSON.stringify(request),
     });
-    if (watchStatus && response.status !== 200) {
-        throw new Error(`Response status is not OK, status ${response.status} ${response.statusText}\n`);
-    } else if (watchStatus) {
-        console.log("Response status is OK\n");
+
+    // Log response details
+    const responseText = await response.text();
+    let responseBody: any = {};
+    try {
+        responseBody = JSON.parse(responseText);
+    } catch {
+        responseBody = { raw: responseText.substring(0, 200), error: "Invalid JSON" };
     }
-    return await response.json();
+
+    if (attemptNumber !== undefined) {
+        console.log(`   HTTP Status: ${response.status} ${response.statusText}`);
+        // Log key fields from response
+        if (responseBody.response) {
+            console.log(`   ✅ Proof found! (response.response_hex exists)`);
+        } else if (responseBody.error) {
+            console.log(`   ❌ Error: ${responseBody.error}`);
+        } else {
+            console.log(`   Response: ${JSON.stringify(responseBody).substring(0, 200)}...`);
+        }
+    }
+
+    // Always check status - if not 200, handle appropriately
+    if (response.status !== 200) {
+        if (watchStatus) {
+            throw new Error(
+                `Response status is not OK, status ${response.status} ${response.statusText}\n` +
+                    `Response body: ${responseText.substring(0, 200)}\n`
+            );
+        } else {
+            // For non-watchStatus, return response with status for debugging
+            return { ...responseBody, status: response.status };
+        }
+    }
+
+    if (watchStatus) {
+        console.log("✅ Response status is OK\n");
+    }
+
+    // Parse and return JSON (includes status for debugging)
+    return { ...responseBody, status: response.status };
 }
 
-export async function retrieveDataAndProofBase(url: string, abiEncodedRequest: string, roundId: number) {
-    console.log("Waiting for the round to finalize...");
-    // We check every 10 seconds if the round is finalized
-    const relay: IRelayInstance = await getRelay();
-    const fdcVerification: IFdcVerificationInstance = await getFdcVerification();
-    const protocolId = await fdcVerification.fdcProtocolId();
-    while (!(await relay.isFinalized(protocolId, roundId))) {
-        await sleep(30000);
-    }
-    console.log("Round finalized!\n");
+export async function retrieveDataAndProofBase(
+    url: string,
+    abiEncodedRequest: string,
+    roundId: number,
+    apiKey?: string,
+    maxWaitMinutes: number = 45,
+    tryAdjacentRounds: boolean = true
+) {
+    console.log("🔍 Polling DA Layer for proof...");
+    console.log(`   Round ID: ${roundId}`);
+    console.log(`   Max wait time: ${maxWaitMinutes} minutes`);
+    console.log(
+        `   Request bytes: ${abiEncodedRequest.substring(0, 50)}...${abiEncodedRequest.substring(abiEncodedRequest.length - 20)}\n`
+    );
 
     const request = {
         votingRoundId: roundId,
-        requestBytes: abiEncodedRequest,
+        requestBytes: abiEncodedRequest, // Use exact bytes from prepareRequest
     };
-    console.log("Prepared request:\n", request, "\n");
 
-    await sleep(10000);
-    let proof = await postRequestToDALayer(url, request, true);
-    console.log("Waiting for the DA Layer to generate the proof...");
-    while (proof.response_hex === undefined) {
-        await sleep(10000);
-        proof = await postRequestToDALayer(url, request, false);
+    const startTime = Date.now();
+    const maxWaitMs = maxWaitMinutes * 60 * 1000;
+    let attemptNumber = 1;
+    let sleepDuration = 5000; // Start with 5 seconds
+    const maxSleepDuration = 60000; // Cap at 60 seconds
+    let triedAdjacentRounds = false;
+
+    // Poll DA layer directly - don't check on-chain finalization separately
+    while (true) {
+        // Check timeout
+        const elapsed = Date.now() - startTime;
+        if (elapsed > maxWaitMs) {
+            throw new Error(
+                `⏱️  Timeout: Proof not available after ${maxWaitMinutes} minutes. ` +
+                    `Round may need more time or there may be an issue.`
+            );
+        }
+
+        // Poll DA layer
+        const proof = await postRequestToDALayer(url, request, false, apiKey, attemptNumber);
+
+        // Check if proof is ready
+        // DA layer endpoint returns { response: {...}, proof: [...] } or { response_hex: "...", proof: [...] }
+        const hasProof =
+            proof.status === 200 &&
+            proof.proof &&
+            Array.isArray(proof.proof) &&
+            proof.proof.length > 0 &&
+            (proof.response_hex !== undefined || proof.response !== undefined);
+
+        if (hasProof) {
+            console.log(`\n✅ Proof found after ${Math.round(elapsed / 1000)} seconds!`);
+            console.log(`   Total attempts: ${attemptNumber}`);
+            console.log(`   Round ID: ${roundId}`);
+            console.log(`   Proof array length: ${proof.proof.length}`);
+            if (proof.response_hex) {
+                console.log(`   Response hex present: ✅ (raw endpoint)`);
+            } else if (proof.response?.responseBody) {
+                console.log(`   Response body present: ✅ (non-raw endpoint)`);
+            }
+            return proof;
+        }
+
+        // If we get 404/400 and haven't tried adjacent rounds yet, try them once
+        if (
+            tryAdjacentRounds &&
+            !triedAdjacentRounds &&
+            (proof.status === 404 || (proof.error && proof.error.includes("not found"))) &&
+            attemptNumber >= 3 // Try adjacent rounds after a few failed attempts
+        ) {
+            console.log(`\n🔍 Trying adjacent rounds (roundId might be off-by-one)...`);
+            const adjacentRounds = [roundId - 1, roundId + 1, roundId + 2];
+            for (const adjRound of adjacentRounds) {
+                if (adjRound <= 0) continue;
+                console.log(`   Trying round ${adjRound}...`);
+                const adjRequest = { votingRoundId: adjRound, requestBytes: abiEncodedRequest };
+                const adjProof = await postRequestToDALayer(url, adjRequest, false, apiKey);
+                if (adjProof.response && adjProof.response.response_hex !== undefined) {
+                    console.log(`   ✅ Found proof in round ${adjRound}!`);
+                    return adjProof;
+                }
+            }
+            triedAdjacentRounds = true;
+            console.log(`   No proof found in adjacent rounds, continuing with round ${roundId}...\n`);
+        }
+
+        // Proof not ready yet - exponential backoff
+        console.log(
+            `   ⏳ Proof not ready (attempt ${attemptNumber}). ` +
+                `Sleeping ${sleepDuration / 1000}s... (elapsed: ${Math.round(elapsed / 1000)}s)`
+        );
+        await sleep(sleepDuration);
+
+        // Exponential backoff: 5s → 10s → 20s → 40s → 60s (cap)
+        sleepDuration = Math.min(sleepDuration * 2, maxSleepDuration);
+        attemptNumber++;
     }
-    console.log("Proof generated!\n");
-
-    console.log("Proof:", proof, "\n");
-    return proof;
 }
 
 export async function retrieveDataAndProofBaseWithRetry(
     url: string,
     abiEncodedRequest: string,
     roundId: number,
-    attempts: number = 10
+    attempts: number = 10,
+    apiKey?: string
 ) {
     for (let i = 0; i < attempts; i++) {
         try {
-            return await retrieveDataAndProofBase(url, abiEncodedRequest, roundId);
+            return await retrieveDataAndProofBase(url, abiEncodedRequest, roundId, apiKey);
         } catch (e: any) {
             console.log(e, "\n", "Remaining attempts:", attempts - i, "\n");
             await sleep(20000);
