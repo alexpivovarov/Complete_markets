@@ -1,22 +1,74 @@
-# FAssets Example Scripts
+# FAssets Integration Scripts
 
-This directory contains scripts for interacting with the FAssets system on the Flare network.
-These scripts handle various operations related to minting, redeeming, and managing FAssets.
+## Overview
 
-Read more about FAssets https://dev.flare.network/fassets/overview
+This directory contains scripts for integrating with Flare's FAssets system, specifically for XRP → FXRP conversion.
 
-- Run `autoRedeemFromHyperCore.ts` to execute auto-redeem of FXRP from HyperCore to the underlying XRP Ledger address using LayerZero compose.
-- Run `autoRedeemFromHyperEVM.ts` to execute auto-redeem of FXRP from HyperEVM to the underlying XRP Ledger address using LayerZero compose.
-- Run `autoRedeemFromSepolia.ts` to execute auto-redeem of FXRP from Sepolia to the underlying XRP Ledger address using LayerZero compose.
-- Run `bridgeToHyperCore.ts` to bridge FXRP from Flare to HyperCore to ensure there's enough fxrp for auto-redeem.
-- Run `bridgeToHyperEVM.ts` to bridge FXRP from Flare to HyperEVM to ensure there's enough fxrp for auto-redeem.
-- Run `bridgeToSepolia.ts` to bridge FXRP from Flare to Sepolia to ensure there's enough fxrp for auto-redeem.
-- Run `deployFassetRedeemComposer.ts` to deploy the FAssetRedeemComposer contract.
-- Run `executeMinting.ts` to execute FAssets minting using FDC Merkle proofs. Handles proof retrieval and contract interaction. Run after the `reserveCollateral.ts` script.
-- Run `getLotSize.ts` to get the FAssets system lot size.
-- Run `getRedemptionQueue.ts` to get the FAssets system agent redemption queue.
-- Run `redeem.ts` to execute FAssets redemption and create redemption tickets.
-- Run `reserveCollateral.ts` to reserve collateral by finding available agents and reserving collateral lots.
-- Run `settings.ts` to get the FAssets system parameter values.
-- Run `swapAndRedeem.ts` to swap wrapped native token and redeem using the FAssets system using Uniswap V2 router.
-- Run `xrplPayment.ts` to manage XRPL payment operations and handle reference data.
+## Production Scripts (Coston2)
+
+### Minting FXRP
+
+**Step 1: Reserve Collateral**
+
+```bash
+npx hardhat run scripts/fassets/reserveCollateral.ts --network coston2
+```
+
+**Step 2: Send XRP Payment**
+Update `scripts/fassets/xrpPayment.ts` with your payment reference, then run on XRPL testnet.
+
+**Step 3: Execute Minting**
+
+```bash
+npx hardhat run scripts/fassets/executeMinting.ts --network coston2
+```
+
+### Helper Scripts
+
+- `checkFXRPBalance.ts` - Check your FXRP balance
+- `getFXRP.ts` - Get FXRP token info
+- `checkConversionDetails.ts` - View conversion status
+- `checkReservation.ts` - Check reservation status
+
+## Experimental Scripts (Localhost)
+
+### `deploy_fassets.ts`
+
+**⚠️ Localhost Testing Only**
+
+Deploys the experimental AMM prediction market system with mock contracts:
+
+- MockERC20 (mock FXRP)
+- MockFTSO (mock price oracle)
+- PredictionMarket contracts (BTC, ETH)
+- SimpleSwap (cross-market swaps)
+- FAssetManager (3-step confirmation demo)
+
+**Usage**:
+
+```bash
+# Terminal 1: Start local node
+npx hardhat node
+
+# Terminal 2: Deploy
+npx hardhat run scripts/deploy_fassets.ts --network localhost
+```
+
+**Note**: This is NOT for production deployment. For Coston2, use `scripts/deploy_complete_markets.ts`.
+
+## Contract Addresses
+
+### Coston2 Testnet
+
+- FXRP Token: `0x5905Dc2Bb8c8580b89635c2eC2C54A3C5A80B106`
+- CompleteMarkets: See `scripts/completeMarkets/deploys.ts`
+
+### Localhost (Mock)
+
+Addresses change with each deployment. Check console output.
+
+## Resources
+
+- [FAssets Documentation](https://docs.flare.network/tech/fassets/)
+- [Coston2 Explorer](https://coston2-explorer.flare.network)
+- [Testing Guide](../TESTING_GUIDE.md)

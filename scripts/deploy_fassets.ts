@@ -1,3 +1,16 @@
+/**
+ * Deploy Script for AMM Prediction Market System (Localhost Only)
+ *
+ * This script deploys the experimental AMM-based prediction market system
+ * for local testing. It is NOT used for production Coston2 deployment.
+ *
+ * For production deployment, use: scripts/deploy_complete_markets.ts
+ *
+ * Usage:
+ *   npx hardhat node
+ *   npx hardhat run scripts/deploy_fassets.ts --network localhost
+ */
+
 import { ethers, run } from "hardhat";
 import fs from "fs";
 
