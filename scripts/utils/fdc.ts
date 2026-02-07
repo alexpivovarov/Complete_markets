@@ -197,8 +197,9 @@ export async function retrieveDataAndProofBase(
         // Poll DA layer
         const proof = await postRequestToDALayer(url, request, false, apiKey, attemptNumber);
 
-        // Check if proof is ready
-        // DA layer endpoint returns { response: {...}, proof: [...] } or { response_hex: "...", proof: [...] }
+        // Check if proof is ready - 200 with response_hex/proof means SUCCESS
+        // DA layer -raw endpoint returns { response_hex: "...", proof: [...] }
+        // DA layer non-raw endpoint returns { response: {...}, proof: [...] }
         const hasProof =
             proof.status === 200 &&
             proof.proof &&
@@ -213,17 +214,45 @@ export async function retrieveDataAndProofBase(
             console.log(`   Proof array length: ${proof.proof.length}`);
             if (proof.response_hex) {
                 console.log(`   Response hex present: ✅ (raw endpoint)`);
-            } else if (proof.response?.responseBody) {
-                console.log(`   Response body present: ✅ (non-raw endpoint)`);
+            } else if (proof.response) {
+                console.log(`   Response object present: ✅ (non-raw endpoint)`);
             }
+            // IMMEDIATELY return - don't continue polling or try other rounds
             return proof;
         }
 
+        // Handle 400 "attestation request not found" as indexing delay
+        // Only treat it as delay if we're still within the wait window
+        const isNotFoundError = proof.status === 400 && proof.error && proof.error.includes("not found");
+        const isWithinWaitWindow = elapsed < maxWaitMs;
+
+        if (isNotFoundError && isWithinWaitWindow) {
+            // Indexing delay - continue polling this round
+            console.log(
+                `   ⏳ Indexing delay (400 not found, attempt ${attemptNumber}). ` +
+                    `Sleeping ${sleepDuration / 1000}s... (elapsed: ${Math.round(elapsed / 1000)}s)`
+            );
+            await sleep(sleepDuration);
+            sleepDuration = Math.min(sleepDuration * 2, maxSleepDuration);
+            attemptNumber++;
+            continue; // Continue polling this round
+        }
+
+        // If we get 400/404 after wait window expires, or other errors
+        if (isNotFoundError && !isWithinWaitWindow) {
+            // Wait window expired - this round doesn't have the proof
+            throw new Error(
+                `⏱️  Round ${roundId}: Proof not found after ${maxWaitMinutes} minutes. ` +
+                    `Indexing may be delayed or request was not submitted to this round.`
+            );
+        }
+
         // If we get 404/400 and haven't tried adjacent rounds yet, try them once
+        // BUT only if we haven't gotten a 200 response yet
         if (
             tryAdjacentRounds &&
             !triedAdjacentRounds &&
-            (proof.status === 404 || (proof.error && proof.error.includes("not found"))) &&
+            (proof.status === 404 || isNotFoundError) &&
             attemptNumber >= 3 // Try adjacent rounds after a few failed attempts
         ) {
             console.log(`\n🔍 Trying adjacent rounds (roundId might be off-by-one)...`);
@@ -233,8 +262,16 @@ export async function retrieveDataAndProofBase(
                 console.log(`   Trying round ${adjRound}...`);
                 const adjRequest = { votingRoundId: adjRound, requestBytes: abiEncodedRequest };
                 const adjProof = await postRequestToDALayer(url, adjRequest, false, apiKey);
-                if (adjProof.response && adjProof.response.response_hex !== undefined) {
+                // Check for 200 with proof
+                if (
+                    adjProof.status === 200 &&
+                    adjProof.proof &&
+                    Array.isArray(adjProof.proof) &&
+                    adjProof.proof.length > 0 &&
+                    (adjProof.response_hex !== undefined || adjProof.response !== undefined)
+                ) {
                     console.log(`   ✅ Found proof in round ${adjRound}!`);
+                    // IMMEDIATELY return - don't try other adjacent rounds
                     return adjProof;
                 }
             }
@@ -242,9 +279,9 @@ export async function retrieveDataAndProofBase(
             console.log(`   No proof found in adjacent rounds, continuing with round ${roundId}...\n`);
         }
 
-        // Proof not ready yet - exponential backoff
+        // Proof not ready yet (other status codes or missing proof) - exponential backoff
         console.log(
-            `   ⏳ Proof not ready (attempt ${attemptNumber}). ` +
+            `   ⏳ Proof not ready (attempt ${attemptNumber}, status ${proof.status}). ` +
                 `Sleeping ${sleepDuration / 1000}s... (elapsed: ${Math.round(elapsed / 1000)}s)`
         );
         await sleep(sleepDuration);
