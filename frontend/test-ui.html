@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complete Markets API Tester</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .section {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .section h2 {
+            color: #555;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover { background: #45a049; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        button.danger { background: #f44336; }
+        button.danger:hover { background: #da190b; }
+        button.info { background: #2196F3; }
+        button.info:hover { background: #0b7dda; }
+        button.warning { background: #ff9800; }
+        button.warning:hover { background: #e68900; }
+        input, textarea {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            background: #e3f2fd;
+        }
+        .status.success { background: #c8e6c9; }
+        .status.error { background: #ffcdd2; }
+        .market-card {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 4px;
+            background: #fafafa;
+        }
+        .market-card h3 { color: #333; margin-bottom: 10px; }
+        .market-card p { color: #666; font-size: 14px; margin: 5px 0; }
+        .loading { color: #666; font-style: italic; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎲 Complete Markets API Tester</h1>
+
+        <!-- API Connection -->
+        <div class="section">
+            <h2>🔌 API Connection</h2>
+            <input type="text" id="apiUrl" value="http://localhost:3001" placeholder="API URL">
+            <button class="info" onclick="testConnection()">Test Connection</button>
+            <div id="connectionStatus"></div>
+        </div>
+
+        <!-- XRP → FXRP Conversion -->
+        <div class="section">
+            <h2>💰 XRP → FXRP Conversion</h2>
+            <input type="number" id="xrpAmount" placeholder="XRP Amount (e.g., 10)" value="10">
+            <input type="text" id="userAddress" placeholder="Your Flare Address (0x...)" value="">
+            <button onclick="initiateMinting()">1️⃣ Initiate Minting</button>
+            <button onclick="checkMintingStatus()">Check Status</button>
+            <button class="info" onclick="getXrplAddress()">Get XRPL Address from Secret</button>
+            <div id="mintingStatus"></div>
+            <div style="margin-top: 10px; padding: 10px; background: #e8f5e9; border-radius: 4px; font-size: 12px; border-left: 4px solid #4CAF50;">
+                <strong>🎯 Demo Mode (Automatic):</strong><br>
+                1. Click "Initiate Minting" → Creates reservation<br>
+                2. Payment sends automatically → Backend uses configured XRPL account<br>
+                3. Minting executes automatically → You get FXRP!<br>
+                <br>
+                <strong>✨ Fully automated for smooth demo experience!</strong><br>
+                Backend XRPL account configured in .env file.
+            </div>
+        </div>
+
+        <!-- Market Operations -->
+        <div class="section">
+            <h2>📊 Market Operations</h2>
+            <input type="text" id="marketDescription" placeholder="Market description (e.g., Will XRP be > $0.60?)" value="Will XRP be > $0.60?">
+            <input type="number" id="targetPrice" placeholder="Target price (e.g., 0.6)" value="0.6" step="0.01">
+            <input type="number" id="resolutionHours" placeholder="Resolution time (hours)" value="24">
+            <button onclick="createMarket()">Create Market</button>
+            <button class="info" onclick="fetchMarkets()">Refresh Markets</button>
+            <button class="warning" onclick="getPrice()">Get XRP Price (FTSO)</button>
+        </div>
+
+        <!-- Markets List -->
+        <div class="section">
+            <h2>📈 Markets (<span id="marketCount">0</span>)</h2>
+            <div id="marketsList" class="loading">Loading markets...</div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/xrpl@4.4.3/build/xrpl-latest-min.js"></script>
+    <script>
+        const API_BASE_URL = document.getElementById('apiUrl').value;
+        let currentReservationId = null;
+        let currentMintingData = null;
+
+        function getApiUrl() {
+            return document.getElementById('apiUrl').value || 'http://localhost:3001';
+        }
+
+        async function testConnection() {
+            const statusDiv = document.getElementById('connectionStatus');
+            statusDiv.innerHTML = '<div class="loading">Testing...</div>';
+            try {
+                const response = await fetch(`${getApiUrl()}/health`);
+                const data = await response.json();
+                statusDiv.innerHTML = `<div class="status success">✅ Connected! Status: ${data.status}</div>`;
+            } catch (err) {
+                statusDiv.innerHTML = `<div class="status error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        async function initiateMinting() {
+            const amount = document.getElementById('xrpAmount').value;
+            const address = document.getElementById('userAddress').value;
+            const statusDiv = document.getElementById('mintingStatus');
+            
+            if (!amount || !address) {
+                alert('Please enter amount and address');
+                return;
+            }
+
+            statusDiv.innerHTML = '<div class="loading">Initiating...</div>';
+            try {
+                const response = await fetch(`${getApiUrl()}/api/mint/initiate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ amountXRP: amount, userAddress: address })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    currentReservationId = data.reservationId;
+                    currentMintingData = data;
+                    statusDiv.innerHTML = `
+                        <div class="status success">
+                            <strong>✅ Minting Initiated!</strong><br>
+                            Reservation ID: ${data.reservationId}<br>
+                            Amount: ${data.amountXRP} XRP<br>
+                            <br>
+                            <button onclick="sendPaymentViaBackend()" style="background: #4CAF50; color: white; padding: 15px 30px; border: none; border-radius: 4px; cursor: pointer; font-size: 18px; font-weight: bold; margin: 10px 5px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                                🚀 Send XRP Payment (Automatic)
+                            </button>
+                            <br>
+                            <div style="background: #e8f5e9; padding: 10px; border-radius: 4px; margin-top: 10px; border-left: 4px solid #4CAF50;">
+                                <strong>✨ Demo Mode:</strong> Backend will automatically send XRP using configured account.<br>
+                                No wallet setup needed - perfect for demonstrations!
+                            </div>
+                        </div>
+                    `;
+                    
+                    // Auto-send payment after 1 second (for smooth demo flow)
+                    setTimeout(() => {
+                        sendPaymentViaBackend();
+                    }, 1000);
+                } else {
+                    statusDiv.innerHTML = `<div class="status error">❌ Error: ${data.error}</div>`;
+                }
+            } catch (err) {
+                statusDiv.innerHTML = `<div class="status error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        async function sendPaymentViaBackend() {
+            if (!currentMintingData || !currentReservationId) {
+                alert('Please initiate minting first');
+                return;
+            }
+
+            const statusDiv = document.getElementById('mintingStatus');
+            statusDiv.innerHTML = '<div class="loading">💸 Sending XRP payment via backend...<br><small>Using backend XRPL account (configured in .env)</small></div>';
+
+            try {
+                const response = await fetch(`${getApiUrl()}/api/mint/send-payment/${currentReservationId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    currentMintingData.xrplTxHash = data.transactionHash;
+                    statusDiv.innerHTML = `
+                        <div class="status success">
+                            <strong>✅ XRP Payment Sent Successfully!</strong><br>
+                            Transaction Hash: <a href="${data.explorerUrl}" target="_blank" style="color: #2196F3; font-weight: bold;">${data.transactionHash}</a><br>
+                            <a href="${data.explorerUrl}" target="_blank" style="color: #2196F3; font-size: 12px;">View on XRPL Explorer →</a><br>
+                            <br>
+                            <button onclick="executeMinting()" style="background: #2196F3; color: white; padding: 15px 30px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; font-weight: bold; margin-top: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                                ⚡ Execute Minting (Get FXRP)
+                            </button>
+                            <br><br>
+                            <div style="background: #fff3cd; padding: 10px; border-radius: 4px; font-size: 12px;">
+                                <strong>⏳ Next:</strong> Minting will take 3-5 minutes while waiting for FDC proof...
+                            </div>
+                        </div>
+                    `;
+                    
+                    // Auto-execute minting after 2 seconds (for smooth demo)
+                    setTimeout(() => {
+                        executeMinting();
+                    }, 2000);
+                } else {
+                    throw new Error(data.error || 'Failed to send payment');
+                }
+            } catch (err) {
+                let errorMsg = err.message;
+                let helpText = '';
+                
+                if (errorMsg.includes('XRPL_SECRET') || errorMsg.includes('not configured')) {
+                    helpText = '<br><br><div style="background: #fff3cd; padding: 10px; border-radius: 4px;">Backend needs XRPL_SECRET configured in .env file</div>';
+                } else if (errorMsg.includes('UNFUNDED')) {
+                    helpText = '<br><br><div style="background: #fff3cd; padding: 10px; border-radius: 4px;">Backend XRPL account needs testnet XRP. Get it from: <a href="https://xrpl.org/xrp-testnet-faucet.html" target="_blank" style="color: #2196F3;">XRPL Testnet Faucet</a></div>';
+                }
+                
+                statusDiv.innerHTML = `<div class="status error">❌ Error: ${errorMsg}${helpText}</div>`;
+            }
+        }
+
+        function openXamanWallet() {
+            if (!currentMintingData) {
+                alert('Please initiate minting first');
+                return;
+            }
+
+            // Create Xaman deep link with pre-filled payment
+            // Xaman uses xaman://xapp format for deep links
+            // For web, we'll use the web version: https://xaman.app/send
+            const xamanUrl = `https://xaman.app/send?address=${currentMintingData.paymentAddress}&amount=${currentMintingData.amountXRP}&memo=${currentMintingData.paymentReference}`;
+            
+            // Try to open Xaman app, fallback to web
+            window.open(xamanUrl, '_blank');
+            
+            // Also show instructions
+            const statusDiv = document.getElementById('mintingStatus');
+            statusDiv.innerHTML = `
+                <div class="status success">
+                    <strong>📱 Xaman Wallet Opened!</strong><br>
+                    <br>
+                    <strong>Payment Details:</strong><br>
+                    To: ${currentMintingData.paymentAddress}<br>
+                    Amount: ${currentMintingData.amountXRP} XRP<br>
+                    Memo: ${currentMintingData.paymentReference}<br>
+                    <br>
+                    <strong>Next Steps:</strong><br>
+                    1. Review the payment in Xaman app<br>
+                    2. Approve the transaction<br>
+                    3. Wait for confirmation<br>
+                    4. Come back and click "Execute Minting" below<br>
+                    <br>
+                    <button onclick="checkXrplPayment()" style="background: #2196F3; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">
+                        ✅ I've Sent the Payment - Check Status
+                    </button>
+                    <br><br>
+                    <a href="${xamanUrl}" target="_blank" style="color: #2196F3;">Or open Xaman web version</a>
+                </div>
+            `;
+        }
+
+        async function checkXrplPayment() {
+            if (!currentMintingData) {
+                alert('Please initiate minting first');
+                return;
+            }
+
+            const statusDiv = document.getElementById('mintingStatus');
+            statusDiv.innerHTML = '<div class="loading">Checking for XRPL payment...</div>';
+
+            // Note: In a real implementation, you'd poll the XRPL network
+            // For now, we'll ask the user for the transaction hash
+            const txHash = prompt('Enter the XRPL transaction hash from Xaman:\n\n(You can find it in Xaman app after sending)');
+            if (!txHash) return;
+
+            currentMintingData.xrplTxHash = txHash;
+            statusDiv.innerHTML = `
+                <div class="status success">
+                    <strong>✅ Payment Received!</strong><br>
+                    Transaction: <a href="https://testnet.xrpl.org/transactions/${txHash}" target="_blank" style="color: #2196F3;">${txHash}</a><br>
+                    <br>
+                    <button onclick="executeMinting()" style="background: #2196F3; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">
+                        ⚡ Execute Minting (Get FXRP)
+                    </button>
+                </div>
+            `;
+        }
+
+        async function sendXrpPayment() {
+            if (!currentMintingData) {
+                alert('Please initiate minting first');
+                return;
+            }
+
+            const xrplSecret = prompt('Enter your XRPL Secret (sEd...):\n\n⚠️  WARNING: Only use this if you don\'t have Xaman wallet!\n\n💡 Recommended: Use "Open Xaman Wallet" button instead - it\'s more secure!');
+            if (!xrplSecret) return;
+            
+            // Validate secret format
+            if (!xrplSecret.startsWith('s') && !xrplSecret.startsWith('S')) {
+                alert('Invalid XRPL secret format. Should start with "s" (e.g., sEd...)');
+                return;
+            }
+
+            const statusDiv = document.getElementById('mintingStatus');
+            statusDiv.innerHTML = '<div class="loading">Sending XRP payment...</div>';
+
+            try {
+                // Use xrpl library (loaded from CDN)
+                const xrpl = window.xrpl;
+                const client = new xrpl.Client('wss://s.altnet.rippletest.net:51233');
+                await client.connect();
+
+                const wallet = xrpl.Wallet.fromSeed(xrplSecret);
+                
+                const payment = {
+                    TransactionType: 'Payment',
+                    Account: wallet.address,
+                    Destination: currentMintingData.paymentAddress,
+                    Amount: xrpl.xrpToDrops(currentMintingData.amountXRP),
+                    Memos: [{
+                        Memo: {
+                            MemoData: currentMintingData.paymentReference
+                        }
+                    }]
+                };
+
+                const prepared = await client.autofill(payment);
+                const signed = wallet.sign(prepared);
+                const result = await client.submitAndWait(signed.tx_blob);
+
+                await client.disconnect();
+
+                if (result.result.meta && result.result.meta.TransactionResult === 'tesSUCCESS') {
+                    statusDiv.innerHTML = `
+                        <div class="status success">
+                            <strong>✅ XRP Payment Sent!</strong><br>
+                            Transaction Hash: ${signed.hash}<br>
+                            <a href="https://testnet.xrpl.org/transactions/${signed.hash}" target="_blank" style="color: #2196F3;">View on Explorer</a><br>
+                            <br>
+                            <button onclick="executeMinting()" style="background: #2196F3; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 14px;">
+                                ⚡ Execute Minting (Get FXRP)
+                            </button>
+                        </div>
+                    `;
+                    currentMintingData.xrplTxHash = signed.hash;
+                } else {
+                    throw new Error('Transaction failed: ' + (result.result.meta?.TransactionResult || 'Unknown error'));
+                }
+            } catch (err) {
+                let errorMsg = err.message;
+                let helpText = '';
+                
+                if (errorMsg.includes('tecUNFUNDED_PAYMENT') || errorMsg.includes('UNFUNDED')) {
+                    helpText = `
+                        <br><br>
+                        <div style="background: #fff3cd; padding: 10px; border-radius: 4px; margin-top: 10px;">
+                            <strong>💡 Need Testnet XRP?</strong><br>
+                            1. Get your XRPL address from the secret you entered<br>
+                            2. Visit: <a href="https://xrpl.org/xrp-testnet-faucet.html" target="_blank" style="color: #2196F3;">XRPL Testnet Faucet</a><br>
+                            3. Request testnet XRP for your address<br>
+                            4. Wait a few seconds for the XRP to arrive<br>
+                            5. Try sending the payment again
+                        </div>
+                    `;
+                }
+                
+                statusDiv.innerHTML = `<div class="status error">❌ Error sending XRP: ${errorMsg}${helpText}</div>`;
+            }
+        }
+
+        async function executeMinting() {
+            if (!currentReservationId || !currentMintingData?.xrplTxHash) {
+                alert('Please send XRP payment first');
+                return;
+            }
+
+            const statusDiv = document.getElementById('mintingStatus');
+            statusDiv.innerHTML = '<div class="loading">Executing minting... This may take 3-5 minutes...</div>';
+
+            try {
+                const response = await fetch(`${getApiUrl()}/api/mint/execute/${currentReservationId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ xrplTransactionHash: currentMintingData.xrplTxHash })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    statusDiv.innerHTML = `
+                        <div class="status success">
+                            <strong>✅ Minting Executed!</strong><br>
+                            Status: ${data.status}<br>
+                            ${data.fdcRoundId ? `FDC Round: ${data.fdcRoundId}<br>` : ''}
+                            ${data.transactionHash ? `TX: <a href="https://coston2-explorer.flare.network/tx/${data.transactionHash}" target="_blank" style="color: #2196F3;">${data.transactionHash}</a><br>` : ''}
+                            ${data.message || ''}
+                        </div>
+                    `;
+                } else {
+                    statusDiv.innerHTML = `<div class="status error">❌ Error: ${data.error}</div>`;
+                }
+            } catch (err) {
+                statusDiv.innerHTML = `<div class="status error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        async function checkMintingStatus() {
+            if (!currentReservationId) {
+                alert('No reservation ID. Initiate minting first.');
+                return;
+            }
+            const statusDiv = document.getElementById('mintingStatus');
+            statusDiv.innerHTML = '<div class="loading">Checking...</div>';
+            try {
+                const response = await fetch(`${getApiUrl()}/api/mint/status/${currentReservationId}`);
+                const data = await response.json();
+                statusDiv.innerHTML = `
+                    <div class="status ${data.status === 'completed' ? 'success' : ''}">
+                        <strong>Status: ${data.status}</strong><br>
+                        Reservation ID: ${data.reservationId}<br>
+                        ${data.fdcRoundId ? `FDC Round: ${data.fdcRoundId}<br>` : ''}
+                        ${data.transactionHash ? `TX: ${data.transactionHash}<br>` : ''}
+                        ${data.error ? `Error: ${data.error}` : ''}
+                    </div>
+                `;
+            } catch (err) {
+                statusDiv.innerHTML = `<div class="status error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        async function createMarket() {
+            const description = document.getElementById('marketDescription').value;
+            const targetPrice = document.getElementById('targetPrice').value;
+            const hours = parseInt(document.getElementById('resolutionHours').value);
+            const resolutionTime = Math.floor(Date.now() / 1000) + hours * 3600;
+
+            try {
+                const response = await fetch(`${getApiUrl()}/api/markets/create`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        description,
+                        feedId: 'XRP/USD',
+                        targetPrice,
+                        resolutionTime
+                    })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    alert(`✅ Market created! Market ID: ${data.marketId}`);
+                    fetchMarkets();
+                } else {
+                    alert(`❌ Error: ${data.error}`);
+                }
+            } catch (err) {
+                alert(`❌ Error: ${err.message}`);
+            }
+        }
+
+        async function fetchMarkets() {
+            const listDiv = document.getElementById('marketsList');
+            listDiv.innerHTML = '<div class="loading">Loading...</div>';
+            try {
+                const response = await fetch(`${getApiUrl()}/api/markets`);
+                const data = await response.json();
+                const markets = data.markets || [];
+                document.getElementById('marketCount').textContent = markets.length;
+                
+                if (markets.length === 0) {
+                    listDiv.innerHTML = '<p>No markets yet. Create one above!</p>';
+                    return;
+                }
+
+                listDiv.innerHTML = markets.map(market => `
+                    <div class="market-card">
+                        <h3>${market.description}</h3>
+                        <p><strong>Target:</strong> $${market.targetPrice}</p>
+                        <p><strong>Resolves:</strong> ${new Date(market.resolutionTime * 1000).toLocaleString()}</p>
+                        <p><strong>YES:</strong> ${market.totalYesCollateral} FXRP | <strong>NO:</strong> ${market.totalNoCollateral} FXRP</p>
+                        <p><strong>Status:</strong> ${market.isResolved ? `Resolved (${market.outcome ? 'YES' : 'NO'} won)` : 'Active'}</p>
+                        <div style="margin-top: 10px;">
+                            ${!market.isResolved ? `
+                                <button onclick="placeBet(${market.marketId}, true)">Bet YES</button>
+                                <button onclick="placeBet(${market.marketId}, false)">Bet NO</button>
+                                <button class="danger" onclick="resolveMarket(${market.marketId})">Resolve (FTSO)</button>
+                            ` : '<span style="color: #666;">Market resolved</span>'}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                listDiv.innerHTML = `<div class="status error">❌ Error: ${err.message}</div>`;
+            }
+        }
+
+        async function placeBet(marketId, isYes) {
+            const amount = prompt(`Enter FXRP amount to bet ${isYes ? 'YES' : 'NO'}:`);
+            if (!amount) return;
+
+            const address = document.getElementById('userAddress').value;
+            if (!address) {
+                alert('Please enter your address first');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${getApiUrl()}/api/markets/${marketId}/bet`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        isYes,
+                        collateralAmount: amount,
+                        userAddress: address
+                    })
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    alert(`✅ Bet placed! Shares: ${data.shares}`);
+                    fetchMarkets();
+                } else {
+                    alert(`❌ Error: ${data.error}`);
+                }
+            } catch (err) {
+                alert(`❌ Error: ${err.message}`);
+            }
+        }
+
+        async function resolveMarket(marketId) {
+            if (!confirm(`Resolve market ${marketId} using FTSO?`)) return;
+
+            try {
+                const response = await fetch(`${getApiUrl()}/api/markets/${marketId}/resolve`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                if (response.ok) {
+                    alert(`✅ Market resolved!\nOutcome: ${data.outcome ? 'YES' : 'NO'}\nPrice: $${data.currentPrice}`);
+                    fetchMarkets();
+                } else {
+                    alert(`❌ Error: ${data.error}`);
+                }
+            } catch (err) {
+                alert(`❌ Error: ${err.message}`);
+            }
+        }
+
+        async function getPrice() {
+            try {
+                const response = await fetch(`${getApiUrl()}/api/prices/XRP%2FUSD`);
+                const data = await response.json();
+                alert(`XRP/USD Price (FTSO): $${data.price}`);
+            } catch (err) {
+                alert(`❌ Error: ${err.message}`);
+            }
+        }
+
+        function getXrplAddress() {
+            const xrplSecret = prompt('Enter your XRPL Secret (sEd...):');
+            if (!xrplSecret) return;
+            
+            try {
+                const xrpl = window.xrpl;
+                const wallet = xrpl.Wallet.fromSeed(xrplSecret);
+                const address = wallet.address;
+                
+                alert(`Your XRPL Address:\n${address}\n\nCopy this address and use it at:\nhttps://xrpl.org/xrp-testnet-faucet.html`);
+                
+                // Copy to clipboard if possible
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(address);
+                    console.log('Address copied to clipboard');
+                }
+            } catch (err) {
+                alert(`❌ Error: ${err.message}\n\nMake sure you entered a valid XRPL secret (starts with "s")`);
+            }
+        }
+
+        // Auto-fetch markets on load
+        window.onload = () => {
+            testConnection();
+            fetchMarkets();
+        };
+    </script>
+</body>
+</html>
+

@@ -9,8 +9,8 @@ import { logEvents } from "../utils/core";
 // Environment variables
 const { COSTON2_DA_LAYER_URL, VERIFIER_URL_TESTNET, VERIFIER_API_KEY_TESTNET } = process.env;
 
-// Updated with your reservation details
-const COLLATERAL_RESERVATION_ID = 25915985; // Your reservation ID from Step 1
+// Updated with your reservation details - can be passed via env var
+const COLLATERAL_RESERVATION_ID = process.env.COLLATERAL_RESERVATION_ID ? parseInt(process.env.COLLATERAL_RESERVATION_ID) : 25923557;
 
 // FDC round id - you'll need to find this after the XRPL transaction is processed
 // This will be updated after you run the prepareRequest step
@@ -22,8 +22,8 @@ const sourceIdBase = "testXRP";
 const verifierUrlBase = VERIFIER_URL_TESTNET;
 const urlTypeBase = "xrp";
 
-// Your XRPL transaction hash (from Step 2) - matches reservation 25915985
-const transactionId = "F6EAFF98FE7BAC85D52C7AE481F2AA54D8C2CE394802A1AF83B49AB9FD4C0181".toLowerCase();
+// Your XRPL transaction hash (from Step 2) - can be passed via env var
+const transactionId = (process.env.XRPL_TX_HASH || "F820942798EA2DCF79F69DD8B395F9C93101576107546144ADF48A2D26408419").toLowerCase();
 const inUtxo = "0";
 const utxo = "0";
 
@@ -168,7 +168,21 @@ async function main() {
     console.log("   Transaction ID:", decodedResponse.requestBody?.transactionId);
     console.log("   Voting round:", decodedResponse.votingRound);
 
+    // Get balance before transaction to verify success
+    const { ethers } = await import("hardhat");
+    const [signer] = await ethers.getSigners();
+    const fxrpAddress = await assetManager.fAsset();
+    const fxrpToken = await ethers.getContractAt(
+        ["function balanceOf(address account) view returns (uint256)", "function decimals() view returns (uint8)"],
+        fxrpAddress
+    );
+    const balanceBefore = await fxrpToken.balanceOf(signer.address);
+    const decimals = await fxrpToken.decimals();
+    console.log(`\n💰 Balance before: ${ethers.formatUnits(balanceBefore, decimals)} FXRP`);
+
     let tx;
+    let txHash: string | undefined;
+    let receipt: any;
     try {
         tx = await assetManager.executeMinting(
             {
@@ -178,19 +192,76 @@ async function main() {
             COLLATERAL_RESERVATION_ID,
             { gas: 500000 } // Add gas limit
         );
+        txHash = tx.tx;
+        receipt = tx.receipt;
         console.log("✅ Transaction successful!");
-        console.log("📝 Transaction hash:", tx.tx);
-        console.log("📊 Gas used:", tx.receipt.gasUsed);
+        console.log("📝 Transaction hash:", txHash);
+        console.log("📊 Gas used:", receipt.gasUsed);
 
         // Parse execute minting log events
-        parseEvents(tx.receipt);
+        parseEvents(receipt);
+        
+        // Verify balance change to confirm success
+        const balanceAfter = await fxrpToken.balanceOf(signer.address);
+        const balanceDiff = balanceAfter - balanceBefore;
+        const balanceDiffFormatted = ethers.formatUnits(balanceDiff, decimals);
+        
+        console.log(`\n💰 Balance after: ${ethers.formatUnits(balanceAfter, decimals)} FXRP`);
+        console.log(`   Change: ${balanceDiffFormatted} FXRP`);
+        
+        if (balanceDiff > 0n) {
+            console.log(`\n✅ Minting confirmed! You received ${balanceDiffFormatted} FXRP`);
+            console.log(`   Transaction: https://coston2-explorer.flare.network/tx/${txHash}`);
+        } else {
+            console.log("\n⚠️  Warning: Balance did not increase. Transaction may have failed.");
+        }
     } catch (error: any) {
-        console.error("❌ Transaction failed!");
+        // Extract transaction hash from error if available
+        txHash = error.tx || error.transactionHash;
+        receipt = error.receipt;
+        
+        console.error("⚠️  Transaction reported as failed by truffle-contract");
         console.error("   Error:", error.message);
+        if (txHash) {
+            console.log("   Transaction hash:", txHash);
+        }
+        
+        // Verify actual on-chain status
+        if (txHash) {
+            console.log("\n🔍 Verifying transaction on-chain...");
+            try {
+                const provider = ethers.provider;
+                const onChainReceipt = await provider.getTransactionReceipt(txHash);
+                if (onChainReceipt) {
+                    console.log("   Block Number:", onChainReceipt.blockNumber);
+                    console.log("   Status:", onChainReceipt.status === 1 ? "✅ SUCCESS" : "❌ FAILED");
+                    console.log("   Gas Used:", onChainReceipt.gasUsed.toString());
+                    
+                    // Check balance change
+                    const balanceAfter = await fxrpToken.balanceOf(signer.address);
+                    const balanceDiff = balanceAfter - balanceBefore;
+                    const balanceDiffFormatted = ethers.formatUnits(balanceDiff, decimals);
+                    
+                    console.log(`\n💰 Balance after: ${ethers.formatUnits(balanceAfter, decimals)} FXRP`);
+                    console.log(`   Change: ${balanceDiffFormatted} FXRP`);
+                    
+                    if (onChainReceipt.status === 1 || balanceDiff > 0n) {
+                        console.log("\n✅ TRANSACTION ACTUALLY SUCCEEDED!");
+                        console.log(`   You received ${balanceDiffFormatted} FXRP`);
+                        console.log(`   Transaction: https://coston2-explorer.flare.network/tx/${txHash}`);
+                        return; // Exit successfully
+                    }
+                }
+            } catch (verifyError: any) {
+                console.log("   ⚠️  Could not verify on-chain:", verifyError.message);
+            }
+        }
+        
+        // If we get here, transaction likely failed
+        console.error("\n❌ Transaction failed!");
         if (error.data) {
             console.error("   Data:", error.data);
         }
-        // Try to get more details about the revert
         console.log("\n💡 Possible issues:");
         console.log("   1. Collateral reservation expired or already used");
         console.log("   2. Reservation ID mismatch");

@@ -7,10 +7,12 @@ import { Client, Wallet, xrpToDrops, TxResponse, Payment } from "xrpl";
 // Updated with your reservation details from Step 1
 const AGENT_ADDRESS = "r4uKJRy9mjxGHw1yzS1SrtaKCUwT66MCcP"; // Agent XRPL address
 const AMOUNT_XRP = "10.025"; // Amount to send (10 XRP + 0.025 fee)
-const PAYMENT_REFERENCE = "46425052664100010000000000000000000000000000000000000000018b7251"; // Payment reference (hex, no 0x) - matches reservation 25915985
+const PAYMENT_REFERENCE = "46425052664100010000000000000000000000000000000000000000018b8fe5"; // Payment reference (hex, no 0x) - matches reservation 25923557
 
 async function send20XrpWithReference() {
-    const client = new Client("wss://s.altnet.rippletest.net:51233"); // Testnet
+    const client = new Client("wss://s.altnet.rippletest.net:51233", {
+        connectionTimeout: 30000, // 30 seconds
+    }); // Testnet
     await client.connect();
 
     // XRP Ledger Testnet seed (from your .env file)

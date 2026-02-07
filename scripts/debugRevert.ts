@@ -6,10 +6,10 @@ import { prepareAttestationRequestBase, retrieveDataAndProofBase } from "./utils
  * Debug script to replay a failed executeMinting transaction and reveal the revert reason
  * Usage: npx hardhat run scripts/debugRevert.ts --network coston2
  */
-const FAILED_TX_HASH = "0x160e08bf3fef20c92a584c1bdcb73a55d2e5eaca64f25a0dadc05d5f441414f0";
-const COLLATERAL_RESERVATION_ID = 25915985;
-const TARGET_ROUND_ID = 1244904;
-const TRANSACTION_ID = "4F6C31F3EC6FBA6B858E600DB0C0C244C17A378EF1FD0B890C5FCB85CFDFBE7D".toLowerCase();
+const FAILED_TX_HASH = "0xf77e56a0cd6b6b0b9bc43fce4d1e8c2681db55a5b957c4d71a6f13514d1cd76a";
+const COLLATERAL_RESERVATION_ID = 25922595;
+const TARGET_ROUND_ID = 1244982;
+const TRANSACTION_ID = "50CFE2F36E9DF5EB09DC45ACC109A32321006456B9A91F90E33011826035E163".toLowerCase();
 
 const { COSTON2_DA_LAYER_URL, VERIFIER_URL_TESTNET, VERIFIER_API_KEY_TESTNET } = process.env;
 

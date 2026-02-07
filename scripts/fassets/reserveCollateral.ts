@@ -5,6 +5,7 @@ import { logEvents } from "../../scripts/utils/core";
 // yarn hardhat run scripts/fassets/reserveCollateral.ts --network coston2
 
 // Number of lots to reserve
+// Note: 1 lot = 10 FXRP (minimum). For 5 FXRP, we'll do 1 lot (10 FXRP)
 const LOTS_TO_MINT = 1;
 // Use zero address for executor since we're not using it
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";

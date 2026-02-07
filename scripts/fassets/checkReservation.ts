@@ -5,7 +5,7 @@ import { IAssetManagerInstance } from "../../typechain-types";
  * Check if a collateral reservation is still valid
  * Usage: npx hardhat run scripts/fassets/checkReservation.ts --network coston2
  */
-const RESERVATION_ID = 25911152;
+const RESERVATION_ID = 25921405;
 
 async function main() {
     const assetManager: IAssetManagerInstance = await getAssetManagerFXRP();
