@@ -313,6 +313,43 @@ export default function MarketDetailPage() {
         });
     };
 
+    const resetBettingFlow = () => {
+        if (!confirm('Are you sure you want to reset the betting flow? This will clear all progress and you\'ll need to start from Step 1 again.')) {
+            return;
+        }
+
+        // Clear localStorage
+        if (typeof window !== 'undefined') {
+            localStorage.removeItem(`market-${marketId}-smartAccountStatus`);
+            localStorage.removeItem(`market-${marketId}-amount`);
+            localStorage.removeItem(`market-${marketId}-outcome`);
+            localStorage.removeItem(`market-${marketId}-method`);
+            // Keep XRPL address as it's useful to remember
+        }
+
+        // Reset state
+        setSmartAccountStatus({
+            operationId: null,
+            status: 'idle',
+            memo: null,
+            needsMint: false,
+            reservationMemo: null,
+            reservationOperatorAddress: null,
+            agentVault: null,
+            startBlock: null,
+            mintPaymentDetails: null,
+            bettingMemo: null,
+            operatorAddress: null,
+            personalAccount: null,
+        });
+
+        // Reset amount and outcome (optional - user might want to keep these)
+        // setAmount('');
+        // setSelectedOutcome('yes');
+
+        alert('✅ Betting flow reset! You can now start fresh from Step 1.');
+    };
+
     const checkPaymentStatus = async () => {
         if (!xrplAddress) {
             alert('Please enter your XRPL address first');
@@ -401,31 +438,46 @@ export default function MarketDetailPage() {
                                 }),
                             });
                             
-                            if (response.ok) {
-                                const result = await response.json();
-                                console.log('[Wait-Reservation] Response:', result);
-                                
-                                if (result.success && result.reservationConfirmed) {
-                                    // Reservation confirmed! Update status with Step 2 details
-                                    const newStatus = {
-                                        ...smartAccountStatus,
-                                        mintPaymentDetails: {
-                                            paymentReference: result.paymentReference,
-                                            agentXrplAddress: result.agentXrplAddress,
-                                            amountXRP: result.amountXRP,
-                                        },
-                                        status: 'awaiting_mint_payment', // New status for Step 2
-                                    };
-                                    setSmartAccountStatus(newStatus);
-                                    console.log('✅ Reservation confirmed! Step 2 details:', result);
-                                    return; // Success, exit
-                                } else {
-                                    console.log('[Wait-Reservation] Reservation not confirmed yet:', result.message || 'No message');
-                                }
-                            } else {
-                                const errorText = await response.text();
-                                console.error('[Wait-Reservation] HTTP error:', response.status, errorText);
+                    if (response.ok) {
+                        const result = await response.json();
+                        console.log('[Wait-Reservation] Response:', result);
+                        
+                        if (result.success && result.reservationConfirmed) {
+                            // Reservation confirmed! Update status with Step 2 details
+                            const newStatus = {
+                                ...smartAccountStatus,
+                                mintPaymentDetails: {
+                                    paymentReference: result.paymentReference,
+                                    agentXrplAddress: result.agentXrplAddress,
+                                    amountXRP: result.amountXRP,
+                                },
+                                status: 'awaiting_mint_payment', // New status for Step 2
+                            };
+                            setSmartAccountStatus(newStatus);
+                            console.log('✅ Reservation confirmed! Step 2 details:', result);
+                            alert(`✅ Reservation confirmed! Step 2 is now available.`);
+                            return; // Success, exit
+                        } else {
+                            console.log('[Wait-Reservation] Reservation not confirmed yet:', result.message || 'No message');
+                            if (result.error) {
+                                console.error('[Wait-Reservation] Error:', result.error);
                             }
+                            if (result.rawOutput) {
+                                console.log('[Wait-Reservation] Raw output:', result.rawOutput);
+                            }
+                        }
+                    } else {
+                        const errorText = await response.text();
+                        console.error('[Wait-Reservation] HTTP error:', response.status, errorText);
+                        try {
+                            const errorJson = JSON.parse(errorText);
+                            if (errorJson.error) {
+                                console.error('[Wait-Reservation] Error details:', errorJson.error);
+                            }
+                        } catch (e) {
+                            // Not JSON, that's okay
+                        }
+                    }
                         } catch (err) {
                             console.error('[Wait-Reservation] Error:', err);
                         }
@@ -856,6 +908,16 @@ export default function MarketDetailPage() {
 
                                         {bettingMethod === 'smart-account' && (
                                             <>
+                                                {/* Reset Button - Always visible at top when in any step */}
+                                                {smartAccountStatus.status !== 'idle' && smartAccountStatus.status !== 'preparing' && (
+                                                    <button
+                                                        onClick={resetBettingFlow}
+                                                        className="btn btn-sm btn-outline btn-error w-full mb-3"
+                                                    >
+                                                        Reset & Start Over
+                                                    </button>
+                                                )}
+
                                                 <button
                                                     onClick={handlePlaceBet}
                                                     className={`btn btn-block rounded-full ${selectedOutcome === 'yes' ? 'btn-success' : 'btn-error'}`}
@@ -958,6 +1020,7 @@ export default function MarketDetailPage() {
                                                             >
                                                                 {isCheckingPayment ? 'Checking...' : '✓ Check if Payment Received'}
                                                             </button>
+
                                                         </div>
                                                     </div>
                                                 )}
@@ -1055,6 +1118,7 @@ export default function MarketDetailPage() {
                                                             >
                                                                 {isCheckingPayment ? 'Checking...' : '✓ Check if FXRP Minted'}
                                                             </button>
+
                                                         </div>
                                                     </div>
                                                 )}
@@ -1132,6 +1196,7 @@ export default function MarketDetailPage() {
                                                                     Your personal account: {smartAccountStatus.personalAccount}
                                                                 </p>
                                                             )}
+
                                                         </div>
                                                     </div>
                                                 )}

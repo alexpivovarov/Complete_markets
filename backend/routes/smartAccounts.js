@@ -174,6 +174,12 @@ router.post("/wait-reservation", async (req, res) => {
             });
         }
 
+        console.log(`[Wait-Reservation] Request received:`, {
+            xrplAddress,
+            agentVault,
+            startBlock,
+        });
+
         const projectRoot = path.resolve(__dirname, "../..");
         const scriptPath = path.join(projectRoot, "scripts/smartAccounts/waitForReservation.ts");
 
@@ -183,23 +189,38 @@ router.post("/wait-reservation", async (req, res) => {
             { maxBuffer: 10 * 1024 * 1024, timeout: 900000 } // 15 minute timeout
         );
 
-        console.log("Script stdout:", stdout);
+        console.log("[Wait-Reservation] Script stdout:", stdout);
         if (stderr) {
-            console.log("Script stderr:", stderr);
+            console.log("[Wait-Reservation] Script stderr:", stderr);
         }
 
         // Parse JSON result from script output
         const jsonMatch = stdout.match(/\{[\s\S]*"success"[\s\S]*\}/);
         if (!jsonMatch) {
-            console.error("Full script output:", stdout);
+            console.error("[Wait-Reservation] Full script output:", stdout);
+
+            // Try to run diagnosis
+            try {
+                const diagnosePath = path.join(projectRoot, "scripts/smartAccounts/diagnoseReservation.ts");
+                const { stdout: diagnoseOutput } = await execAsync(
+                    `cd ${projectRoot} && XRPL_ADDRESS="${xrplAddress}" AGENT_VAULT="${agentVault}" START_BLOCK=${startBlock} npx hardhat run ${diagnosePath} --network coston2`,
+                    { maxBuffer: 10 * 1024 * 1024, timeout: 60000 }
+                );
+                console.log("[Wait-Reservation] Diagnosis output:", diagnoseOutput);
+            } catch (diagnoseErr) {
+                console.error("[Wait-Reservation] Diagnosis failed:", diagnoseErr.message);
+            }
+
             return res.status(200).json({
                 success: false,
                 reservationConfirmed: false,
                 message: "Could not determine reservation status. Check backend logs.",
+                rawOutput: stdout.substring(0, 1000), // First 1000 chars for debugging
             });
         }
 
         const result = JSON.parse(jsonMatch[0]);
+        console.log("[Wait-Reservation] Result:", result);
         return res.status(200).json(result);
     } catch (error) {
         console.error("❌ Error waiting for reservation:", error);
@@ -207,6 +228,47 @@ router.post("/wait-reservation", async (req, res) => {
             success: false,
             reservationConfirmed: false,
             error: error.message || "Failed to wait for reservation event",
+        });
+    }
+});
+
+/**
+ * POST /api/smart-accounts/diagnose-reservation
+ * Run comprehensive diagnosis of reservation issues
+ */
+router.post("/diagnose-reservation", async (req, res) => {
+    try {
+        const { xrplAddress, agentVault, startBlock } = req.body;
+
+        if (!xrplAddress || !agentVault || !startBlock) {
+            return res.status(400).json({
+                error: "xrplAddress, agentVault, and startBlock are required",
+            });
+        }
+
+        const projectRoot = path.resolve(__dirname, "../..");
+        const scriptPath = path.join(projectRoot, "scripts/smartAccounts/diagnoseReservation.ts");
+
+        const { stdout, stderr } = await execAsync(
+            `cd ${projectRoot} && XRPL_ADDRESS="${xrplAddress}" AGENT_VAULT="${agentVault}" START_BLOCK=${startBlock} npx hardhat run ${scriptPath} --network coston2`,
+            { maxBuffer: 10 * 1024 * 1024, timeout: 60000 }
+        );
+
+        console.log("Diagnosis stdout:", stdout);
+        if (stderr) {
+            console.log("Diagnosis stderr:", stderr);
+        }
+
+        return res.status(200).json({
+            success: true,
+            output: stdout,
+            errors: stderr || null,
+        });
+    } catch (error) {
+        console.error("❌ Error running diagnosis:", error);
+        return res.status(500).json({
+            success: false,
+            error: error.message || "Failed to run diagnosis",
         });
     }
 });
@@ -363,14 +425,25 @@ router.get("/check-payment/:xrplAddress", async (req, res) => {
         // Parse JSON result from script output
         const jsonMatch = stdout.match(/\{[\s\S]*"hasPayment"[\s\S]*\}/);
         if (!jsonMatch) {
-            console.error("Full script output:", stdout);
+            console.error("[Check-Payment] Full script output:", stdout);
             return res.status(200).json({
                 hasPayment: false,
-                message: "Could not determine payment status",
+                personalAccount: "0x0000000000000000000000000000000000000000",
+                fxrpBalance: "0",
+                yesShares: "0",
+                noShares: "0",
+                message: "Could not determine payment status. Check backend logs.",
             });
         }
 
         const result = JSON.parse(jsonMatch[0]);
+        console.log("[Check-Payment] Result:", result);
+
+        // If personal account is zero, provide helpful message
+        if (result.personalAccount === "0x0000000000000000000000000000000000000000") {
+            result.message =
+                "Personal account not created yet. Make sure Step 1 payment (1 XRP to operator) was sent correctly.";
+        }
 
         return res.status(200).json(result);
     } catch (error) {

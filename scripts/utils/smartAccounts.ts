@@ -269,8 +269,14 @@ export async function waitForReservationEvent(
     while (Date.now() - startTime < MAX_DURATION) {
         const latest = await web3.eth.getBlockNumber();
 
-        // If we're behind, catch up
-        if (currentFrom < latest - 100) {
+        // If startBlock is too old (more than 200 blocks ago), start from recent blocks
+        // This handles cases where the page was refreshed and startBlock is from an old attempt
+        if (startBlock < latest - 200) {
+            console.log(`\n   ⚠️  Start block ${startBlock} is very old (${latest - startBlock} blocks ago)`);
+            console.log(`   Starting scan from recent blocks (${latest - 100} to ${latest})`);
+            currentFrom = Math.max(latest - 100, 0); // Start from 100 blocks ago
+        } else if (currentFrom < latest - 100) {
+            // If we're behind, catch up
             console.log(`\n   Catching up: current block ${currentFrom}, latest ${latest}`);
             currentFrom = Math.max(startBlock, latest - 100); // Don't go before start block
         }
