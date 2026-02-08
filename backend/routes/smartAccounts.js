@@ -145,6 +145,8 @@ router.post("/bet-prepare", async (req, res) => {
                 ? {
                       reservationMemo: result.reservationMemo,
                       reservationOperatorAddress: result.reservationOperatorAddress,
+                      agentVault: result.agentVault,
+                      startBlock: result.startBlock,
                       // User will need to wait for reservation event, then send mint payment
                   }
                 : null,
@@ -153,6 +155,185 @@ router.post("/bet-prepare", async (req, res) => {
         console.error("❌ Error preparing betting flow:", error);
         return res.status(500).json({
             error: error.message || "Failed to prepare betting flow",
+        });
+    }
+});
+
+/**
+ * POST /api/smart-accounts/wait-reservation
+ * Wait for CollateralReserved event after user sends reservation payment
+ * Returns paymentReference and agent address for Step 2
+ */
+router.post("/wait-reservation", async (req, res) => {
+    try {
+        const { xrplAddress, agentVault, startBlock } = req.body;
+
+        if (!xrplAddress || !agentVault || !startBlock) {
+            return res.status(400).json({
+                error: "xrplAddress, agentVault, and startBlock are required",
+            });
+        }
+
+        const projectRoot = path.resolve(__dirname, "../..");
+        const scriptPath = path.join(projectRoot, "scripts/smartAccounts/waitForReservation.ts");
+
+        // Run script to wait for reservation event
+        const { stdout, stderr } = await execAsync(
+            `cd ${projectRoot} && XRPL_ADDRESS="${xrplAddress}" AGENT_VAULT="${agentVault}" START_BLOCK=${startBlock} npx hardhat run ${scriptPath} --network coston2`,
+            { maxBuffer: 10 * 1024 * 1024, timeout: 900000 } // 15 minute timeout
+        );
+
+        console.log("Script stdout:", stdout);
+        if (stderr) {
+            console.log("Script stderr:", stderr);
+        }
+
+        // Parse JSON result from script output
+        const jsonMatch = stdout.match(/\{[\s\S]*"success"[\s\S]*\}/);
+        if (!jsonMatch) {
+            console.error("Full script output:", stdout);
+            return res.status(200).json({
+                success: false,
+                reservationConfirmed: false,
+                message: "Could not determine reservation status. Check backend logs.",
+            });
+        }
+
+        const result = JSON.parse(jsonMatch[0]);
+        return res.status(200).json(result);
+    } catch (error) {
+        console.error("❌ Error waiting for reservation:", error);
+        return res.status(500).json({
+            success: false,
+            reservationConfirmed: false,
+            error: error.message || "Failed to wait for reservation event",
+        });
+    }
+});
+
+/**
+ * POST /api/smart-accounts/test-instruction
+ * Test betting instruction execution to debug issues
+ */
+router.post("/test-instruction", async (req, res) => {
+    try {
+        const { xrplAddress, marketId, isYes, collateralAmount } = req.body;
+
+        if (!xrplAddress || marketId === undefined || isYes === undefined || !collateralAmount) {
+            return res.status(400).json({
+                error: "xrplAddress, marketId, isYes, and collateralAmount are required",
+            });
+        }
+
+        const projectRoot = path.resolve(__dirname, "../..");
+        const scriptPath = path.join(projectRoot, "scripts/smartAccounts/testBettingInstruction.ts");
+
+        const { stdout, stderr } = await execAsync(
+            `cd ${projectRoot} && XRPL_ADDRESS="${xrplAddress}" MARKET_ID=${marketId} IS_YES=${isYes} COLLATERAL_AMOUNT="${collateralAmount}" npx hardhat run ${scriptPath} --network coston2`,
+            { maxBuffer: 10 * 1024 * 1024 }
+        );
+
+        console.log("Test script stdout:", stdout);
+        if (stderr) {
+            console.log("Test script stderr:", stderr);
+        }
+
+        // Return the full output for debugging
+        return res.status(200).json({
+            success: true,
+            output: stdout,
+            errors: stderr || null,
+        });
+    } catch (error) {
+        console.error("❌ Error testing instruction:", error);
+        return res.status(500).json({
+            success: false,
+            error: error.message || "Failed to test instruction",
+        });
+    }
+});
+
+/**
+ * POST /api/smart-accounts/diagnose
+ * Comprehensive diagnosis of smart account status
+ */
+router.post("/diagnose", async (req, res) => {
+    try {
+        const { xrplAddress, xrplTxHash } = req.body;
+
+        if (!xrplAddress) {
+            return res.status(400).json({
+                error: "xrplAddress is required",
+            });
+        }
+
+        const projectRoot = path.resolve(__dirname, "../..");
+        const scriptPath = path.join(projectRoot, "scripts/smartAccounts/diagnoseSmartAccount.ts");
+
+        let command = `cd ${projectRoot} && XRPL_ADDRESS="${xrplAddress}"`;
+        if (xrplTxHash) {
+            command += ` XRPL_TX_HASH="${xrplTxHash}"`;
+        }
+        command += ` npx hardhat run ${scriptPath} --network coston2`;
+
+        const { stdout, stderr } = await execAsync(command, { maxBuffer: 10 * 1024 * 1024 });
+
+        console.log("Diagnosis script stdout:", stdout);
+        if (stderr) {
+            console.log("Diagnosis script stderr:", stderr);
+        }
+
+        return res.status(200).json({
+            success: true,
+            output: stdout,
+            errors: stderr || null,
+        });
+    } catch (error) {
+        console.error("❌ Error diagnosing smart account:", error);
+        return res.status(500).json({
+            success: false,
+            error: error.message || "Failed to diagnose smart account",
+        });
+    }
+});
+
+/**
+ * POST /api/smart-accounts/decode-instruction
+ * Decode a custom instruction to verify encoding
+ */
+router.post("/decode-instruction", async (req, res) => {
+    try {
+        const { instructionHash } = req.body;
+
+        if (!instructionHash) {
+            return res.status(400).json({
+                error: "instructionHash is required",
+            });
+        }
+
+        const projectRoot = path.resolve(__dirname, "../..");
+        const scriptPath = path.join(projectRoot, "scripts/smartAccounts/decodeInstruction.ts");
+
+        const { stdout, stderr } = await execAsync(
+            `cd ${projectRoot} && INSTRUCTION_HASH="${instructionHash}" npx hardhat run ${scriptPath} --network coston2`,
+            { maxBuffer: 10 * 1024 * 1024 }
+        );
+
+        console.log("Decode script stdout:", stdout);
+        if (stderr) {
+            console.log("Decode script stderr:", stderr);
+        }
+
+        return res.status(200).json({
+            success: true,
+            output: stdout,
+            errors: stderr || null,
+        });
+    } catch (error) {
+        console.error("❌ Error decoding instruction:", error);
+        return res.status(500).json({
+            success: false,
+            error: error.message || "Failed to decode instruction",
         });
     }
 });

@@ -1,12 +1,12 @@
 /**
  * Prepare Smart Account Betting Flow
- * 
+ *
  * This script prepares the betting flow by:
  * 1. Checking if personal account has enough FXRP
  * 2. If not, provides minting instructions
  * 3. Registers betting instruction
  * 4. Returns payment details for user to send via Xaman
- * 
+ *
  * Usage:
  * MARKET_ID=0 IS_YES=true COLLATERAL_AMOUNT=10000000000000000000 XRPL_ADDRESS=r... npx hardhat run scripts/smartAccounts/prepareBetFlow.ts --network coston2
  */
@@ -57,13 +57,16 @@ async function main() {
         let reservationOperatorAddress: string | null = null;
 
         // Step 3: Prepare minting instructions if needed
+        let agentVault: string | null = null;
         if (needsMint) {
             console.log("⚠️ Personal account needs FXRP. Preparing minting instructions...\n");
             const mintingInfo = await createMintingInstruction(lots);
             reservationMemo = mintingInfo.instructionMemo;
             reservationOperatorAddress = mintingInfo.operatorAddress;
+            agentVault = mintingInfo.agentVault;
             console.log(`Reservation Memo: ${reservationMemo}`);
-            console.log(`Reservation Operator: ${reservationOperatorAddress}\n`);
+            console.log(`Reservation Operator: ${reservationOperatorAddress}`);
+            console.log(`Agent Vault: ${agentVault}\n`);
         } else {
             console.log("✅ Sufficient FXRP balance. No minting needed.\n");
         }
@@ -80,6 +83,9 @@ async function main() {
         const operatorAddress = await getOperatorAddress();
         const instructionFee = "1"; // 1 XRP for custom instruction
 
+        // Get current block number for waiting for reservation event
+        const currentBlock = await web3.eth.getBlockNumber();
+
         // Output JSON for backend parsing
         const result = {
             needsMint,
@@ -89,6 +95,8 @@ async function main() {
             instructionFee,
             reservationMemo,
             reservationOperatorAddress,
+            agentVault: agentVault || null,
+            startBlock: currentBlock, // Block number to start watching for events
             requiredGas: requiredGas.toString(),
         };
 
@@ -106,4 +114,3 @@ main()
         console.error(error);
         process.exit(1);
     });
-

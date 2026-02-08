@@ -32,10 +32,32 @@ export default function MarketDetailPage() {
     const { placeBet, isPending: isPlacingBet, isConfirming, isSuccess, hash } = usePlaceBet();
     const { approve, isPending: isApproving, isSuccess: isApproved } = useApprove();
 
-    const [selectedOutcome, setSelectedOutcome] = useState<'yes' | 'no'>('yes');
-    const [amount, setAmount] = useState('');
-    const [bettingMethod, setBettingMethod] = useState<'direct' | 'smart-account'>('direct');
-    const [xrplAddress, setXrplAddress] = useState('');
+    // Load from localStorage on mount
+    const [selectedOutcome, setSelectedOutcome] = useState<'yes' | 'no'>(() => {
+        if (typeof window !== 'undefined') {
+            const saved = localStorage.getItem(`market-${marketId}-outcome`);
+            return (saved as 'yes' | 'no') || 'yes';
+        }
+        return 'yes';
+    });
+    const [amount, setAmount] = useState(() => {
+        if (typeof window !== 'undefined') {
+            return localStorage.getItem(`market-${marketId}-amount`) || '';
+        }
+        return '';
+    });
+    const [bettingMethod, setBettingMethod] = useState<'direct' | 'smart-account'>(() => {
+        if (typeof window !== 'undefined') {
+            return (localStorage.getItem(`market-${marketId}-method`) as 'direct' | 'smart-account') || 'direct';
+        }
+        return 'direct';
+    });
+    const [xrplAddress, setXrplAddress] = useState(() => {
+        if (typeof window !== 'undefined') {
+            return localStorage.getItem(`market-${marketId}-xrplAddress`) || '';
+        }
+        return '';
+    });
     const [isCheckingPayment, setIsCheckingPayment] = useState(false);
     const [mintPaymentDetails, setMintPaymentDetails] = useState<{
         agentAddress: string | null;
@@ -46,6 +68,34 @@ export default function MarketDetailPage() {
         amountXRP: null,
         paymentReference: null,
     });
+    // Load smartAccountStatus from localStorage
+    const loadSmartAccountStatus = () => {
+        if (typeof window !== 'undefined') {
+            const saved = localStorage.getItem(`market-${marketId}-smartAccountStatus`);
+            if (saved) {
+                try {
+                    return JSON.parse(saved);
+                } catch (e) {
+                    console.error('Error parsing saved smartAccountStatus:', e);
+                }
+            }
+        }
+        return {
+            operationId: null,
+            status: 'idle',
+            memo: null,
+            needsMint: false,
+            reservationMemo: null,
+            reservationOperatorAddress: null,
+            agentVault: null,
+            startBlock: null,
+            mintPaymentDetails: null,
+            bettingMemo: null,
+            operatorAddress: null,
+            personalAccount: null,
+        };
+    };
+
     const [smartAccountStatus, setSmartAccountStatus] = useState<{
         operationId: string | null;
         status: string;
@@ -53,23 +103,51 @@ export default function MarketDetailPage() {
         needsMint: boolean;
         reservationMemo: string | null;
         reservationOperatorAddress: string | null;
+        agentVault: string | null;
+        startBlock: number | null;
+        mintPaymentDetails: {
+            paymentReference: string | null;
+            agentXrplAddress: string | null;
+            amountXRP: string | null;
+        } | null;
         bettingMemo: string | null;
         operatorAddress: string | null;
         personalAccount: string | null;
-    }>({
-        operationId: null,
-        status: 'idle',
-        memo: null,
-        needsMint: false,
-        reservationMemo: null,
-        reservationOperatorAddress: null,
-        bettingMemo: null,
-        operatorAddress: null,
-        personalAccount: null,
-    });
+    }>(loadSmartAccountStatus);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [bettingError, setBettingError] = useState<string | null>(null);
+
+    // Save to localStorage whenever state changes
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(`market-${marketId}-outcome`, selectedOutcome);
+        }
+    }, [selectedOutcome, marketId]);
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(`market-${marketId}-amount`, amount);
+        }
+    }, [amount, marketId]);
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(`market-${marketId}-method`, bettingMethod);
+        }
+    }, [bettingMethod, marketId]);
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(`market-${marketId}-xrplAddress`, xrplAddress);
+        }
+    }, [xrplAddress, marketId]);
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem(`market-${marketId}-smartAccountStatus`, JSON.stringify(smartAccountStatus));
+        }
+    }, [smartAccountStatus, marketId]);
 
     useEffect(() => {
         if (isNaN(marketId)) {
@@ -190,6 +268,9 @@ export default function MarketDetailPage() {
                 needsMint: result.needsMint,
                 reservationMemo: result.mintingInstructions?.reservationMemo || null,
                 reservationOperatorAddress: result.mintingInstructions?.reservationOperatorAddress || null,
+                agentVault: result.mintingInstructions?.agentVault || null,
+                startBlock: result.mintingInstructions?.startBlock || null,
+                mintPaymentDetails: null,
                 bettingMemo: result.bettingMemo,
                 operatorAddress: result.operatorAddress,
                 personalAccount: result.personalAccount,
@@ -254,11 +335,15 @@ export default function MarketDetailPage() {
                 refetchBalance();
 
                 // Update status based on what was found
-                if (BigInt(result.fxrpBalance || '0') > 0n && smartAccountStatus.status === 'awaiting_mint') {
+                const fxrpBalance = BigInt(result.fxrpBalance || '0');
+                const yesShares = BigInt(result.yesShares || '0');
+                const noShares = BigInt(result.noShares || '0');
+                
+                if (fxrpBalance > BigInt(0) && smartAccountStatus.status === 'awaiting_mint_payment') {
                     // FXRP was minted, move to betting payment step
                     setSmartAccountStatus(prev => ({ ...prev, status: 'awaiting_payment' }));
-                    alert(`✅ Minting complete! You now have ${result.fxrpBalance} FXRP. Proceed to Step 2: Send betting payment.`);
-                } else if ((BigInt(result.yesShares || '0') > 0n || BigInt(result.noShares || '0') > 0n) && smartAccountStatus.status === 'awaiting_payment') {
+                    alert(`✅ Minting complete! You now have ${result.fxrpBalance} FXRP. Proceed to Step 3: Send betting payment.`);
+                } else if ((yesShares > BigInt(0) || noShares > BigInt(0)) && smartAccountStatus.status === 'awaiting_payment') {
                     // Bet was placed
                     setSmartAccountStatus(prev => ({ ...prev, status: 'payment_received' }));
                     alert(`✅ Bet placed successfully!\n\nYes Shares: ${result.yesShares}\nNo Shares: ${result.noShares}`);
@@ -278,15 +363,115 @@ export default function MarketDetailPage() {
         }
     };
 
-    // Auto-poll payment status when awaiting payment (silent polling)
+    // Wait for reservation event after Step 1 payment (when awaiting_mint)
     useEffect(() => {
-        if ((smartAccountStatus.status === 'awaiting_mint' || smartAccountStatus.status === 'awaiting_payment') && xrplAddress) {
+        if (smartAccountStatus.status === 'awaiting_mint' && 
+            smartAccountStatus.agentVault && 
+            smartAccountStatus.startBlock && 
+            xrplAddress &&
+            !smartAccountStatus.mintPaymentDetails) {
+            
+            let retryCount = 0;
+            const maxRetries = 12; // Try for up to 2 minutes (12 * 10 seconds)
+            let isCancelled = false;
+            let timeoutId: NodeJS.Timeout | null = null;
+            
+            // Wait a few seconds for the XRPL payment to be processed
+            const waitForReservation = async () => {
+                await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds initially
+                
+                const pollReservation = async () => {
+                    while (retryCount < maxRetries && !isCancelled) {
+                        try {
+                            console.log(`[Wait-Reservation] Attempt ${retryCount + 1}/${maxRetries}...`, {
+                                xrplAddress,
+                                agentVault: smartAccountStatus.agentVault,
+                                startBlock: smartAccountStatus.startBlock,
+                            });
+                            
+                            const response = await fetch(`${API_BASE_URL}/api/smart-accounts/wait-reservation`, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                },
+                                body: JSON.stringify({
+                                    xrplAddress,
+                                    agentVault: smartAccountStatus.agentVault,
+                                    startBlock: smartAccountStatus.startBlock,
+                                }),
+                            });
+                            
+                            if (response.ok) {
+                                const result = await response.json();
+                                console.log('[Wait-Reservation] Response:', result);
+                                
+                                if (result.success && result.reservationConfirmed) {
+                                    // Reservation confirmed! Update status with Step 2 details
+                                    const newStatus = {
+                                        ...smartAccountStatus,
+                                        mintPaymentDetails: {
+                                            paymentReference: result.paymentReference,
+                                            agentXrplAddress: result.agentXrplAddress,
+                                            amountXRP: result.amountXRP,
+                                        },
+                                        status: 'awaiting_mint_payment', // New status for Step 2
+                                    };
+                                    setSmartAccountStatus(newStatus);
+                                    console.log('✅ Reservation confirmed! Step 2 details:', result);
+                                    return; // Success, exit
+                                } else {
+                                    console.log('[Wait-Reservation] Reservation not confirmed yet:', result.message || 'No message');
+                                }
+                            } else {
+                                const errorText = await response.text();
+                                console.error('[Wait-Reservation] HTTP error:', response.status, errorText);
+                            }
+                        } catch (err) {
+                            console.error('[Wait-Reservation] Error:', err);
+                        }
+                        
+                        retryCount++;
+                        if (retryCount < maxRetries && !isCancelled) {
+                            await new Promise(resolve => {
+                                timeoutId = setTimeout(resolve, 10000); // Wait 10 seconds between retries
+                            });
+                        }
+                    }
+                    
+                    if (retryCount >= maxRetries && !isCancelled) {
+                        console.error('[Wait-Reservation] Max retries reached. Reservation may have failed or timed out.');
+                        alert('⚠️ Could not confirm reservation after 2 minutes. Please check if Step 1 payment was sent correctly.');
+                    }
+                };
+                
+                pollReservation();
+            };
+            
+            waitForReservation();
+            
+            return () => {
+                isCancelled = true;
+                if (timeoutId) {
+                    clearTimeout(timeoutId);
+                }
+            };
+        }
+    }, [smartAccountStatus.status, smartAccountStatus.agentVault, smartAccountStatus.startBlock, xrplAddress, smartAccountStatus.mintPaymentDetails, API_BASE_URL]);
+
+    // Auto-poll payment status when awaiting mint payment or betting payment
+    useEffect(() => {
+        if ((smartAccountStatus.status === 'awaiting_mint_payment' || smartAccountStatus.status === 'awaiting_payment') && xrplAddress) {
             let pollCount = 0;
             const maxPolls = 60; // Poll for up to 10 minutes (60 * 10 seconds)
 
+            console.log(`[Auto-poll] Starting payment check for XRPL address: ${xrplAddress}, status: ${smartAccountStatus.status}`);
+
             const interval = setInterval(async () => {
                 pollCount++;
+                console.log(`[Auto-poll] Check #${pollCount}/${maxPolls} for ${xrplAddress}`);
+                
                 if (pollCount > maxPolls) {
+                    console.log(`[Auto-poll] Max polls reached, stopping`);
                     clearInterval(interval);
                     return;
                 }
@@ -296,25 +481,47 @@ export default function MarketDetailPage() {
                     const response = await fetch(`${API_BASE_URL}/api/smart-accounts/check-payment/${xrplAddress}`);
                     if (response.ok) {
                         const result = await response.json();
+                        console.log(`[Auto-poll] Payment check result:`, result);
+                        
                         if (result.hasPayment) {
                             refetchPosition();
                             refetchBalance();
 
-                            if (BigInt(result.fxrpBalance || '0') > 0n && smartAccountStatus.status === 'awaiting_mint') {
+                            const fxrpBalance = BigInt(result.fxrpBalance || '0');
+                            const yesShares = BigInt(result.yesShares || '0');
+                            const noShares = BigInt(result.noShares || '0');
+
+                            console.log(`[Auto-poll] Balances - FXRP: ${fxrpBalance}, Yes: ${yesShares}, No: ${noShares}`);
+
+                            if (fxrpBalance > BigInt(0) && smartAccountStatus.status === 'awaiting_mint_payment') {
+                                // FXRP was minted, move to betting payment step
+                                console.log(`[Auto-poll] ✅ FXRP detected! Moving to Step 3 (betting payment)`);
                                 setSmartAccountStatus(prev => ({ ...prev, status: 'awaiting_payment' }));
-                            } else if ((BigInt(result.yesShares || '0') > 0n || BigInt(result.noShares || '0') > 0n) && smartAccountStatus.status === 'awaiting_payment') {
+                                clearInterval(interval);
+                            } else if ((yesShares > BigInt(0) || noShares > BigInt(0)) && smartAccountStatus.status === 'awaiting_payment') {
+                                // Bet was placed
+                                console.log(`[Auto-poll] ✅ Bet detected! Moving to completed status`);
                                 setSmartAccountStatus(prev => ({ ...prev, status: 'payment_received' }));
+                                clearInterval(interval);
                             }
-                            clearInterval(interval);
+                        } else {
+                            console.log(`[Auto-poll] No payment detected yet (hasPayment: false)`);
                         }
+                    } else {
+                        console.error(`[Auto-poll] HTTP error: ${response.status}`);
                     }
                 } catch (err) {
                     // Silent fail on auto-poll
-                    console.error('Auto-poll error:', err);
+                    console.error('[Auto-poll] Error:', err);
                 }
             }, 10000); // Check every 10 seconds
 
-            return () => clearInterval(interval);
+            return () => {
+                console.log(`[Auto-poll] Cleanup: stopping polling`);
+                clearInterval(interval);
+            };
+        } else {
+            console.log(`[Auto-poll] Not polling - status: ${smartAccountStatus.status}, xrplAddress: ${xrplAddress ? 'set' : 'NOT SET'}`);
         }
     }, [smartAccountStatus.status, xrplAddress, API_BASE_URL, refetchPosition, refetchBalance]);
 
@@ -662,6 +869,9 @@ export default function MarketDetailPage() {
                                                     <div className="mt-4 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
                                                         <div className="text-sm">
                                                             <div className="font-bold mb-2 text-yellow-800">Step 1: Reserve Collateral (Instruction Fee)</div>
+                                                            <div className="mb-2 p-2 bg-red-100 rounded text-xs text-red-800 border border-red-300">
+                                                                <strong>⚠️ CRITICAL: You MUST include the Memo!</strong> Without the memo, the payment will be ignored. When sending via Xaman, make sure to add the memo field manually if the QR code doesn't include it.
+                                                            </div>
                                                             <div className="mb-2 p-2 bg-yellow-100 rounded text-xs text-yellow-800">
                                                                 <strong>💡 Why 1 XRP?</strong> This is the <strong>instruction fee</strong> to reserve collateral for minting. After this completes (~30 seconds), you'll send <strong>{amount} XRP</strong> to actually mint <strong>{amount} FXRP</strong> (Step 2 will appear automatically).
                                                             </div>
@@ -687,7 +897,8 @@ export default function MarketDetailPage() {
                                                                 <p className="text-xs text-yellow-600">1. Open Xaman app</p>
                                                                 <p className="text-xs text-yellow-600">2. Tap "Scan" or "Send" → "Scan QR"</p>
                                                                 <p className="text-xs text-yellow-600">3. Scan the QR code above</p>
-                                                                <p className="text-xs text-yellow-600">4. Review and sign on your phone</p>
+                                                                <p className="text-xs text-yellow-600">4. <strong>VERIFY the Memo field is filled</strong> (if empty, copy-paste from below)</p>
+                                                                <p className="text-xs text-yellow-600">5. Review and sign on your phone</p>
                                                             </div>
 
                                                             <div className="text-xs font-mono break-all bg-white p-2 rounded mt-2 space-y-2">
@@ -711,7 +922,7 @@ export default function MarketDetailPage() {
                                                                 </div>
                                                                 <div>
                                                                     <div className="font-bold flex items-center justify-between">
-                                                                        <span>Memo:</span>
+                                                                        <span>Memo: <span className="text-red-600">(REQUIRED!)</span></span>
                                                                         <button
                                                                             onClick={() => copyToClipboard(smartAccountStatus.reservationMemo || '', 'Memo')}
                                                                             className="btn btn-xs btn-ghost"
@@ -719,7 +930,22 @@ export default function MarketDetailPage() {
                                                                             📋 Copy
                                                                         </button>
                                                                     </div>
-                                                                    <div className="break-all">{smartAccountStatus.reservationMemo}</div>
+                                                                    <div className="break-all bg-red-50 p-2 rounded border border-red-200 font-mono text-xs">{smartAccountStatus.reservationMemo}</div>
+                                                                    <p className="text-xs text-red-600 mt-1">⚠️ If Xaman doesn't auto-fill the memo, copy-paste it manually!</p>
+                                                                    {smartAccountStatus.reservationMemo && (
+                                                                        <div className="text-xs mt-1">
+                                                                            {smartAccountStatus.reservationMemo.startsWith('46') ? (
+                                                                                <span className="text-green-600">✅ Memo format correct (starts with 46)</span>
+                                                                            ) : (
+                                                                                <span className="text-red-600">❌ ERROR: Memo should start with '46'! Current: '{smartAccountStatus.reservationMemo.substring(0, 2)}'</span>
+                                                                            )}
+                                                                            {smartAccountStatus.reservationMemo.length === 62 ? (
+                                                                                <span className="text-green-600 ml-2">✅ Length correct (62 chars)</span>
+                                                                            ) : (
+                                                                                <span className="text-red-600 ml-2">❌ Length wrong: {smartAccountStatus.reservationMemo.length} chars (should be 62)</span>
+                                                                            )}
+                                                                        </div>
+                                                                    )}
                                                                 </div>
                                                             </div>
                                                             <p className="text-xs text-yellow-600 mt-2">⚠️ After sending, wait ~30 seconds, then send the mint payment (Step 2 will appear).</p>
@@ -731,6 +957,103 @@ export default function MarketDetailPage() {
                                                                 className="btn btn-sm btn-outline btn-warning w-full mt-2"
                                                             >
                                                                 {isCheckingPayment ? 'Checking...' : '✓ Check if Payment Received'}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Step 2: Send Mint Payment */}
+                                                {smartAccountStatus.status === 'awaiting_mint_payment' && smartAccountStatus.mintPaymentDetails && (
+                                                    <div className="mt-4 p-4 bg-green-50 rounded-lg border border-green-200">
+                                                        <div className="text-sm">
+                                                            <div className="font-bold mb-2 text-green-800">Step 2: Send Mint Payment</div>
+                                                            <div className="mb-2 p-2 bg-green-100 rounded text-xs text-green-800">
+                                                                <strong>✅ Reservation Confirmed!</strong> Now send the actual XRP amount to mint FXRP.
+                                                            </div>
+                                                            <p className="text-green-700 mb-3">Scan this QR code with Xaman app on your phone to sign:</p>
+                                                            
+                                                            {/* QR Code */}
+                                                            <div className="flex justify-center mb-3">
+                                                                <div className="bg-white p-4 rounded-lg">
+                                                                    <QRCode 
+                                                                        value={generateXamanQRData(
+                                                                            smartAccountStatus.mintPaymentDetails.agentXrplAddress || '', 
+                                                                            smartAccountStatus.mintPaymentDetails.amountXRP || '', 
+                                                                            smartAccountStatus.mintPaymentDetails.paymentReference || ''
+                                                                        )}
+                                                                        size={200}
+                                                                        level="M"
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                            
+                                                            <div className="text-center mb-3">
+                                                                <p className="text-xs text-green-700 font-semibold">📱 Scan with Xaman App</p>
+                                                                <p className="text-xs text-green-600">1. Open Xaman app</p>
+                                                                <p className="text-xs text-green-600">2. Tap "Scan" or "Send" → "Scan QR"</p>
+                                                                <p className="text-xs text-green-600">3. Scan the QR code above</p>
+                                                                <p className="text-xs text-green-600">4. <strong>VERIFY the Memo field is filled</strong> (if empty, copy-paste from below)</p>
+                                                                <p className="text-xs text-green-600">5. Review and sign on your phone</p>
+                                                            </div>
+                                                            
+                                                            <div className="text-xs font-mono break-all bg-white p-2 rounded mt-2 space-y-2 border border-gray-300">
+                                                                <div>
+                                                                    <div className="font-bold flex items-center justify-between">
+                                                                        <span>To:</span>
+                                                                        <button
+                                                                            onClick={() => copyToClipboard(smartAccountStatus.mintPaymentDetails?.agentXrplAddress || '', 'Address')}
+                                                                            className="btn btn-xs btn-ghost"
+                                                                        >
+                                                                            📋 Copy
+                                                                        </button>
+                                                                    </div>
+                                                                    <div className="break-all text-gray-800">{smartAccountStatus.mintPaymentDetails.agentXrplAddress}</div>
+                                                                </div>
+                                                                <div>
+                                                                    <div className="font-bold flex items-center justify-between">
+                                                                        <span>Amount:</span>
+                                                                        <span className="text-gray-800">{smartAccountStatus.mintPaymentDetails.amountXRP} XRP</span>
+                                                                    </div>
+                                                                </div>
+                                                                <div>
+                                                                    <div className="font-bold flex items-center justify-between">
+                                                                        <span>Memo: <span className="text-red-600">(REQUIRED!)</span></span>
+                                                                        <button
+                                                                            onClick={() => copyToClipboard(smartAccountStatus.mintPaymentDetails?.paymentReference || '', 'Memo')}
+                                                                            className="btn btn-xs btn-ghost"
+                                                                        >
+                                                                            📋 Copy
+                                                                        </button>
+                                                                    </div>
+                                                                    <div className="break-all bg-yellow-50 p-3 rounded border-2 border-yellow-400 text-gray-900 font-bold text-sm mt-1">
+                                                                        {smartAccountStatus.mintPaymentDetails.paymentReference}
+                                                                    </div>
+                                                                    <p className="text-xs text-red-600 mt-1 font-semibold">⚠️ If Xaman doesn't auto-fill the memo, copy-paste it manually!</p>
+                                                                </div>
+                                                            </div>
+                                                            <p className="text-xs text-green-600 mt-2">⚠️ After sending, wait ~60 seconds for FXRP to be minted. Step 3 (betting) will appear automatically.</p>
+                                                            
+                                                            {!xrplAddress && (
+                                                                <div className="mt-2 p-2 bg-yellow-100 rounded border border-yellow-400">
+                                                                    <p className="text-xs text-yellow-800 font-semibold">⚠️ XRPL Address Not Set!</p>
+                                                                    <p className="text-xs text-yellow-700">Please enter your XRPL address in Step 1 to enable automatic payment detection.</p>
+                                                                </div>
+                                                            )}
+                                                            
+                                                            {xrplAddress && (
+                                                                <div className="mt-2 p-2 bg-blue-50 rounded border border-blue-200">
+                                                                    <p className="text-xs text-blue-700">🔍 Auto-checking payment status every 10 seconds...</p>
+                                                                    <p className="text-xs text-blue-600">XRPL Address: {xrplAddress.substring(0, 8)}...{xrplAddress.substring(xrplAddress.length - 8)}</p>
+                                                                </div>
+                                                            )}
+                                                            
+                                                            {/* Check Payment Button */}
+                                                            <button
+                                                                onClick={checkPaymentStatus}
+                                                                disabled={isCheckingPayment || !xrplAddress}
+                                                                className="btn btn-sm btn-outline btn-success w-full mt-2"
+                                                            >
+                                                                {isCheckingPayment ? 'Checking...' : '✓ Check if FXRP Minted'}
                                                             </button>
                                                         </div>
                                                     </div>
@@ -765,10 +1088,11 @@ export default function MarketDetailPage() {
                                                                 <p className="text-xs text-blue-600">1. Open Xaman app</p>
                                                                 <p className="text-xs text-blue-600">2. Tap "Scan" or "Send" → "Scan QR"</p>
                                                                 <p className="text-xs text-blue-600">3. Scan the QR code above</p>
-                                                                <p className="text-xs text-blue-600">4. Review and sign on your phone</p>
+                                                                <p className="text-xs text-blue-600">4. <strong>VERIFY the Memo field is filled</strong> (if empty, copy-paste from below)</p>
+                                                                <p className="text-xs text-blue-600">5. Review and sign on your phone</p>
                                                             </div>
-
-                                                            <div className="text-xs font-mono break-all bg-white p-2 rounded mt-2 space-y-2">
+                                                            
+                                                            <div className="text-xs font-mono break-all bg-white p-2 rounded mt-2 space-y-2 border border-gray-300">
                                                                 <div>
                                                                     <div className="font-bold flex items-center justify-between">
                                                                         <span>To:</span>
@@ -779,17 +1103,17 @@ export default function MarketDetailPage() {
                                                                             📋 Copy
                                                                         </button>
                                                                     </div>
-                                                                    <div className="break-all">{smartAccountStatus.operatorAddress}</div>
+                                                                    <div className="break-all text-gray-800">{smartAccountStatus.operatorAddress}</div>
                                                                 </div>
                                                                 <div>
                                                                     <div className="font-bold flex items-center justify-between">
                                                                         <span>Amount:</span>
-                                                                        <span>1 XRP</span>
+                                                                        <span className="text-gray-800">1 XRP</span>
                                                                     </div>
                                                                 </div>
                                                                 <div>
                                                                     <div className="font-bold flex items-center justify-between">
-                                                                        <span>Memo:</span>
+                                                                        <span>Memo: <span className="text-red-600">(REQUIRED!)</span></span>
                                                                         <button
                                                                             onClick={() => copyToClipboard(smartAccountStatus.bettingMemo || '', 'Memo')}
                                                                             className="btn btn-xs btn-ghost"
@@ -797,7 +1121,10 @@ export default function MarketDetailPage() {
                                                                             📋 Copy
                                                                         </button>
                                                                     </div>
-                                                                    <div className="break-all">{smartAccountStatus.bettingMemo}</div>
+                                                                    <div className="break-all bg-yellow-50 p-3 rounded border-2 border-yellow-400 text-gray-900 font-bold text-sm mt-1">
+                                                                        {smartAccountStatus.bettingMemo}
+                                                                    </div>
+                                                                    <p className="text-xs text-red-600 mt-1 font-semibold">⚠️ If Xaman doesn't auto-fill the memo, copy-paste it manually!</p>
                                                                 </div>
                                                             </div>
                                                             {smartAccountStatus.personalAccount && (
