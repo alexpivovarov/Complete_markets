@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { Line } from 'react-chartjs-2';
+import { useEffect, useState } from "react";
+import { Line } from "react-chartjs-2";
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -11,20 +11,11 @@ import {
     Title,
     Tooltip,
     Legend,
-    Filler
-} from 'chart.js';
-import { fetchFTSOPriceHistory, fetchFTSOPrice } from '@/lib/ftso';
+    Filler,
+} from "chart.js";
+import { fetchFTSOPriceHistory, fetchFTSOPrice } from "@/lib/ftso";
 
-ChartJS.register(
-    CategoryScale,
-    LinearScale,
-    PointElement,
-    LineElement,
-    Title,
-    Tooltip,
-    Legend,
-    Filler
-);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
 interface FTSOPriceChartProps {
     feedId: string;
@@ -51,13 +42,13 @@ export default function FTSOPriceChart({ feedId, targetPrice, assetSymbol }: FTS
                     setPriceData(data);
                 } else {
                     // Fallback to mock data if FTSO fetch fails
-                    console.warn('FTSO data fetch failed, using mock data');
+                    console.warn("FTSO data fetch failed, using mock data");
                     const mockData = generateMockData();
                     setPriceData(mockData);
                 }
             } catch (err) {
-                console.error('Error loading FTSO price data:', err);
-                setError('Failed to load price data');
+                console.error("Error loading FTSO price data:", err);
+                setError("Failed to load price data");
                 // Fallback to mock data on error
                 const mockData = generateMockData();
                 setPriceData(mockData);
@@ -77,7 +68,7 @@ export default function FTSOPriceChart({ feedId, targetPrice, assetSymbol }: FTS
                 const randomVariation = (Math.random() - 0.5) * basePrice * 0.1; // ±10% variation
                 data.push({
                     timestamp,
-                    price: basePrice + randomVariation
+                    price: basePrice + randomVariation,
                 });
             }
             return data;
@@ -92,12 +83,15 @@ export default function FTSOPriceChart({ feedId, targetPrice, assetSymbol }: FTS
                 const currentPrice = await fetchFTSOPrice(assetSymbol);
 
                 if (currentPrice) {
-                    setPriceData(prevData => {
+                    setPriceData((prevData) => {
                         // Add new price point and keep last 30 data points
-                        const newData = [...prevData, {
-                            timestamp: currentPrice.timestamp,
-                            price: currentPrice.value
-                        }];
+                        const newData = [
+                            ...prevData,
+                            {
+                                timestamp: currentPrice.timestamp,
+                                price: currentPrice.value,
+                            },
+                        ];
 
                         // Keep only the most recent 30 points for performance
                         return newData.slice(-30);
@@ -105,7 +99,7 @@ export default function FTSOPriceChart({ feedId, targetPrice, assetSymbol }: FTS
                     setLastUpdate(new Date());
                 }
             } catch (err) {
-                console.error('Error polling FTSO price:', err);
+                console.error("Error polling FTSO price:", err);
                 // Continue with existing data on error
             }
         }, 10000); // Poll every 10 seconds
@@ -123,16 +117,18 @@ export default function FTSOPriceChart({ feedId, targetPrice, assetSymbol }: FTS
     }
 
     const chartData = {
-        labels: priceData.map(d => new Date(d.timestamp).toLocaleTimeString('en-US', {
-            hour: '2-digit',
-            minute: '2-digit'
-        })),
+        labels: priceData.map((d) =>
+            new Date(d.timestamp).toLocaleTimeString("en-US", {
+                hour: "2-digit",
+                minute: "2-digit",
+            })
+        ),
         datasets: [
             {
                 label: `${assetSymbol}/USD Price`,
-                data: priceData.map(d => d.price),
-                borderColor: '#191919',
-                backgroundColor: 'rgba(25, 25, 25, 0.1)',
+                data: priceData.map((d) => d.price),
+                borderColor: "#191919",
+                backgroundColor: "rgba(25, 25, 25, 0.1)",
                 fill: true,
                 tension: 0.4,
                 pointRadius: 0,
@@ -140,15 +136,15 @@ export default function FTSOPriceChart({ feedId, targetPrice, assetSymbol }: FTS
                 borderWidth: 2,
             },
             {
-                label: 'Target Price',
+                label: "Target Price",
                 data: priceData.map(() => parseFloat(targetPrice)),
-                borderColor: '#E62058',
-                backgroundColor: 'transparent',
+                borderColor: "#E62058",
+                backgroundColor: "transparent",
                 borderDash: [5, 5],
                 pointRadius: 0,
                 borderWidth: 2,
-            }
-        ]
+            },
+        ],
     };
 
     const options = {
@@ -160,74 +156,76 @@ export default function FTSOPriceChart({ feedId, targetPrice, assetSymbol }: FTS
         plugins: {
             legend: {
                 display: true,
-                position: 'top' as const,
+                position: "top" as const,
                 labels: {
                     usePointStyle: true,
                     padding: 15,
                     font: {
                         size: 12,
-                        family: 'system-ui'
-                    }
-                }
+                        family: "system-ui",
+                    },
+                },
             },
             tooltip: {
-                mode: 'index' as const,
+                mode: "index" as const,
                 intersect: false,
-                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                backgroundColor: "rgba(0, 0, 0, 0.8)",
                 padding: 12,
                 titleFont: {
-                    size: 13
+                    size: 13,
                 },
                 bodyFont: {
-                    size: 12
+                    size: 12,
                 },
                 callbacks: {
                     label: function (context: any) {
-                        let label = context.dataset.label || '';
+                        let label = context.dataset.label || "";
                         if (label) {
-                            label += ': ';
+                            label += ": ";
                         }
-                        label += '$' + context.parsed.y.toLocaleString('en-US', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2
-                        });
+                        label +=
+                            "$" +
+                            context.parsed.y.toLocaleString("en-US", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                            });
                         return label;
-                    }
-                }
-            }
+                    },
+                },
+            },
         },
         scales: {
             x: {
                 grid: {
-                    display: false
+                    display: false,
                 },
                 ticks: {
                     maxRotation: 0,
                     autoSkipPadding: 20,
                     font: {
-                        size: 11
-                    }
-                }
+                        size: 11,
+                    },
+                },
             },
             y: {
                 grid: {
-                    color: 'rgba(0, 0, 0, 0.05)'
+                    color: "rgba(0, 0, 0, 0.05)",
                 },
                 ticks: {
                     callback: function (value: any) {
-                        return '$' + value.toLocaleString('en-US');
+                        return "$" + value.toLocaleString("en-US");
                     },
                     font: {
-                        size: 11
-                    }
-                }
-            }
+                        size: 11,
+                    },
+                },
+            },
         },
         interaction: {
-            mode: 'nearest' as const,
-            axis: 'x' as const,
-            intersect: false
-        }
+            mode: "nearest" as const,
+            axis: "x" as const,
+            intersect: false,
+        },
     };
 
     return (

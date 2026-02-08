@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from 'react';
-import { Renderer, Program, Mesh, Triangle } from 'ogl';
+import { useEffect, useRef } from "react";
+import { Renderer, Program, Mesh, Triangle } from "ogl";
 
 // Helper to convert hex to rgb array [r, g, b]
 const hexToRgb = (hex: string): [number, number, number] => {
@@ -85,19 +85,19 @@ void main() {
 interface PlasmaProps {
     color?: string;
     speed?: number;
-    direction?: 'forward' | 'reverse' | 'pingpong';
+    direction?: "forward" | "reverse" | "pingpong";
     scale?: number;
     opacity?: number;
     mouseInteractive?: boolean;
 }
 
 export const Plasma = ({
-    color = '#ffffff',
+    color = "#ffffff",
     speed = 1,
-    direction = 'forward',
+    direction = "forward",
     scale = 1,
     opacity = 1,
-    mouseInteractive = true
+    mouseInteractive = true,
 }: PlasmaProps) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const mousePos = useRef({ x: 0, y: 0 });
@@ -109,19 +109,19 @@ export const Plasma = ({
         const useCustomColor = color ? 1.0 : 0.0;
         const customColorRgb = color ? hexToRgb(color) : [1, 1, 1];
 
-        const directionMultiplier = direction === 'reverse' ? -1.0 : 1.0;
+        const directionMultiplier = direction === "reverse" ? -1.0 : 1.0;
 
         const renderer = new Renderer({
             webgl: 2,
             alpha: true,
             antialias: false,
-            dpr: 1 // Reduced from 2 for better performance
+            dpr: 1, // Reduced from 2 for better performance
         });
         const gl = renderer.gl;
         const canvas = gl.canvas;
-        canvas.style.display = 'block';
-        canvas.style.width = '100%';
-        canvas.style.height = '100%';
+        canvas.style.display = "block";
+        canvas.style.width = "100%";
+        canvas.style.height = "100%";
         containerRef.current.appendChild(canvas);
 
         const geometry = new Triangle(gl);
@@ -139,8 +139,8 @@ export const Plasma = ({
                 uScale: { value: scale },
                 uOpacity: { value: opacity },
                 uMouse: { value: new Float32Array([0, 0]) },
-                uMouseInteractive: { value: mouseInteractive ? 1.0 : 0.0 }
-            }
+                uMouseInteractive: { value: mouseInteractive ? 1.0 : 0.0 },
+            },
         });
 
         const mesh = new Mesh(gl, { geometry, program });
@@ -156,7 +156,7 @@ export const Plasma = ({
         };
 
         if (mouseInteractive) {
-            containerEl.addEventListener('mousemove', handleMouseMove);
+            containerEl.addEventListener("mousemove", handleMouseMove);
         }
 
         const setSize = () => {
@@ -179,7 +179,7 @@ export const Plasma = ({
         const t0 = performance.now();
         const loop = (t: number) => {
             const timeValue = (t - t0) * 0.001;
-            if (direction === 'pingpong') {
+            if (direction === "pingpong") {
                 const pingpongDuration = 10;
                 const segmentTime = timeValue % pingpongDuration;
                 const isForward = Math.floor(timeValue / pingpongDuration) % 2 === 0;
@@ -200,14 +200,14 @@ export const Plasma = ({
             cancelAnimationFrame(raf);
             ro.disconnect();
             if (mouseInteractive && containerEl) {
-                containerEl.removeEventListener('mousemove', handleMouseMove);
+                containerEl.removeEventListener("mousemove", handleMouseMove);
             }
             try {
                 if (containerEl && containerEl.contains(canvas)) {
                     containerEl.removeChild(canvas);
                 }
             } catch (e) {
-                console.warn('Canvas already removed from container', e);
+                console.warn("Canvas already removed from container", e);
             }
         };
     }, [color, speed, direction, scale, opacity, mouseInteractive]);

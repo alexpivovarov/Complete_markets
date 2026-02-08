@@ -11,6 +11,7 @@
 Your friend's UI branch (`feature/frontend-ui`) was successfully merged into `main`, bringing a **complete Next.js frontend application** while preserving your **Express.js backend API**. The merge was clean (no conflicts), but there are **architectural differences** and **integration gaps** that need attention.
 
 ### Key Metrics
+
 - **32 files changed**: 15,214 insertions, 425 deletions
 - **Frontend**: Complete Next.js app with Tailwind CSS, Wagmi, RainbowKit
 - **Backend**: All routes preserved (minting, markets, prices, smart-accounts)
@@ -23,6 +24,7 @@ Your friend's UI branch (`feature/frontend-ui`) was successfully merged into `ma
 ### 1. **Next.js Frontend Application** (`frontend/`)
 
 #### Structure:
+
 ```
 frontend/
 ├── app/
@@ -50,6 +52,7 @@ frontend/
 ```
 
 #### Technologies:
+
 - **Next.js 14** (App Router)
 - **Tailwind CSS** + **DaisyUI**
 - **Wagmi** + **RainbowKit** (Web3 wallet connection)
@@ -60,16 +63,17 @@ frontend/
 
 Friend's frontend uses a **different contract** than your `CompleteMarkets.sol`:
 
-| Feature | Your `CompleteMarkets.sol` | Friend's `PredictionMarket.sol` |
-|---------|---------------------------|--------------------------------|
-| **Architecture** | Factory pattern (multiple markets) | Single market per contract |
-| **Tokens** | ERC20 YES/NO tokens | Internal accounting (mapping) |
-| **Betting** | Direct collateral deposit | AMM-based (`buy`/`sell`) |
-| **Resolution** | FTSO via ContractRegistry | FTSO via interface |
-| **Multiverse** | Not implemented | `SimpleSwap.sol` integration |
-| **Status** | Production-ready | Experimental (v2 concept) |
+| Feature          | Your `CompleteMarkets.sol`         | Friend's `PredictionMarket.sol` |
+| ---------------- | ---------------------------------- | ------------------------------- |
+| **Architecture** | Factory pattern (multiple markets) | Single market per contract      |
+| **Tokens**       | ERC20 YES/NO tokens                | Internal accounting (mapping)   |
+| **Betting**      | Direct collateral deposit          | AMM-based (`buy`/`sell`)        |
+| **Resolution**   | FTSO via ContractRegistry          | FTSO via interface              |
+| **Multiverse**   | Not implemented                    | `SimpleSwap.sol` integration    |
+| **Status**       | Production-ready                   | Experimental (v2 concept)       |
 
 **Key Files:**
+
 - `contracts/prediction/PredictionMarket.sol` - AMM-based market
 - `contracts/prediction/MockERC20.sol` - Mock FXRP token
 - `contracts/prediction/MockFTSO.sol` - Mock FTSO oracle
@@ -87,12 +91,14 @@ Friend's frontend uses a **different contract** than your `CompleteMarkets.sol`:
 ## ❌ What Was Removed
 
 ### 1. **Old Frontend Pages** (Deleted)
+
 - `frontend/app/mint/page.tsx` - Old minting page (188 lines)
 - `frontend/app/swap/page.tsx` - Old swap page (197 lines)
 
 **Impact:** These were replaced by the new Next.js app structure.
 
 ### 2. **No Backend Files Removed**
+
 ✅ Your backend (`backend/`) was **completely preserved** during the merge.
 
 ---
@@ -115,6 +121,7 @@ backend/
 ```
 
 **API Endpoints:**
+
 - `POST /api/mint/initiate` - Start FXRP minting
 - `POST /api/mint/send-payment/:reservationId` - Send XRP payment
 - `POST /api/mint/execute/:reservationId` - Execute minting
@@ -126,6 +133,7 @@ backend/
 ### Smart Account Integration
 
 All your smart account scripts and utilities preserved:
+
 - `scripts/utils/smartAccounts.ts`
 - `scripts/smartAccounts/*.ts`
 - `backend/routes/smartAccounts.js`
@@ -133,6 +141,7 @@ All your smart account scripts and utilities preserved:
 ### FAssets Scripts
 
 All FAssets minting scripts intact:
+
 - `scripts/fassets/reserveCollateral.ts`
 - `scripts/fassets/xrpPayment.ts`
 - `scripts/fassets/executeMinting.ts`
@@ -147,11 +156,13 @@ All FAssets minting scripts intact:
 Friend's frontend **does NOT** use your backend API by default. Instead:
 
 #### Current State:
+
 - `frontend/app/api/page.tsx` - Has API testing UI that calls `http://localhost:3001`
 - `frontend/app/markets/page.tsx` - Uses **hardcoded demo data** (no API calls)
 - `frontend/app/markets/[id]/page.tsx` - Uses **Wagmi hooks** to interact directly with contracts
 
 #### Integration Gap:
+
 ```typescript
 // Friend's frontend uses:
 const { buy } = useBuy(); // Direct contract call via Wagmi
@@ -164,15 +175,16 @@ POST /api/markets/${marketId}/bet // API endpoint for betting
 
 **Critical Issue:** Friend's frontend expects `PredictionMarket.sol`, but your backend uses `CompleteMarkets.sol`.
 
-| Component | Contract Used | Address Source |
-|-----------|--------------|----------------|
-| **Frontend** | `PredictionMarket.sol` | `frontend/lib/contracts.ts` → `CONTRACTS.PREDICTION_MARKET` |
-| **Backend** | `CompleteMarkets.sol` | `scripts/completeMarkets/deploys.ts` |
-| **Frontend API Page** | Calls backend → `CompleteMarkets.sol` | Via API proxy |
+| Component             | Contract Used                         | Address Source                                              |
+| --------------------- | ------------------------------------- | ----------------------------------------------------------- |
+| **Frontend**          | `PredictionMarket.sol`                | `frontend/lib/contracts.ts` → `CONTRACTS.PREDICTION_MARKET` |
+| **Backend**           | `CompleteMarkets.sol`                 | `scripts/completeMarkets/deploys.ts`                        |
+| **Frontend API Page** | Calls backend → `CompleteMarkets.sol` | Via API proxy                                               |
 
 ### 3. **Environment Variables**
 
 Frontend expects:
+
 ```typescript
 // frontend/lib/contracts.ts
 NEXT_PUBLIC_PREDICTION_MARKET_ADDRESS
@@ -182,13 +194,14 @@ NEXT_PUBLIC_API_URL (optional, defaults to localhost:3001)
 ```
 
 Backend uses:
+
 ```javascript
 // backend/server.js
 // Loads from ../.env (project root)
-PRIVATE_KEY
-XRPL_SECRET
-VERIFIER_URL_TESTNET
-COSTON2_DA_LAYER_URL
+PRIVATE_KEY;
+XRPL_SECRET;
+VERIFIER_URL_TESTNET;
+COSTON2_DA_LAYER_URL;
 ```
 
 ---
@@ -198,15 +211,18 @@ COSTON2_DA_LAYER_URL
 ### 1. **Contract Architecture Mismatch**
 
 **Problem:** Two different prediction market systems:
+
 - `CompleteMarkets.sol` (your system) - Factory pattern, ERC20 tokens
 - `PredictionMarket.sol` (friend's system) - Single market, AMM-based
 
 **Impact:**
+
 - Frontend won't work with your deployed `CompleteMarkets` contract
 - Backend API won't work with `PredictionMarket` contracts
 - Need to choose one system or bridge them
 
 **Solution Options:**
+
 1. **Option A:** Update frontend to use `CompleteMarkets.sol` (recommended for v1)
 2. **Option B:** Deploy `PredictionMarket.sol` and update backend
 3. **Option C:** Keep both systems (v1 = CompleteMarkets, v2 = PredictionMarket)
@@ -214,6 +230,7 @@ COSTON2_DA_LAYER_URL
 ### 2. **Frontend Uses Demo Data**
 
 **Problem:** `frontend/app/markets/page.tsx` has hardcoded markets:
+
 ```typescript
 const DEMO_MARKETS = [
     { id: 'btc-100k', symbol: 'BTC', ... },
@@ -245,8 +262,9 @@ const DEMO_MARKETS = [
 ### 5. **Missing Contract Addresses**
 
 **Problem:** `frontend/lib/contracts.ts` has placeholder addresses:
+
 ```typescript
-PREDICTION_MARKET: "0x0000000000000000000000000000000000000000"
+PREDICTION_MARKET: "0x0000000000000000000000000000000000000000";
 ```
 
 **Impact:** Frontend won't connect to real contracts.
@@ -260,63 +278,65 @@ PREDICTION_MARKET: "0x0000000000000000000000000000000000000000"
 ### Priority 1: Contract Alignment
 
 1. **Decide on contract system:**
-   - ✅ **Recommended:** Use `CompleteMarkets.sol` for v1 (already deployed, production-ready)
-   - Update frontend to use `CompleteMarkets.sol` ABI and addresses
+    - ✅ **Recommended:** Use `CompleteMarkets.sol` for v1 (already deployed, production-ready)
+    - Update frontend to use `CompleteMarkets.sol` ABI and addresses
 
 2. **Update frontend contract configuration:**
-   ```typescript
-   // frontend/lib/contracts.ts
-   export const CONTRACTS = {
-       COMPLETE_MARKETS: process.env.NEXT_PUBLIC_COMPLETE_MARKETS_ADDRESS || "0x...",
-       FXRP: process.env.NEXT_PUBLIC_FXRP_ADDRESS || "0x...",
-   };
-   ```
+
+    ```typescript
+    // frontend/lib/contracts.ts
+    export const CONTRACTS = {
+        COMPLETE_MARKETS: process.env.NEXT_PUBLIC_COMPLETE_MARKETS_ADDRESS || "0x...",
+        FXRP: process.env.NEXT_PUBLIC_FXRP_ADDRESS || "0x...",
+    };
+    ```
 
 3. **Create new hooks for `CompleteMarkets.sol`:**
-   - Replace `usePredictionMarket.ts` with hooks for `CompleteMarkets`
-   - Or create `useCompleteMarkets.ts` alongside existing hooks
+    - Replace `usePredictionMarket.ts` with hooks for `CompleteMarkets`
+    - Or create `useCompleteMarkets.ts` alongside existing hooks
 
 ### Priority 2: API Integration
 
 1. **Connect frontend to backend:**
-   - Replace demo data in `markets/page.tsx` with `GET /api/markets`
-   - Add market creation UI that calls `POST /api/markets/create`
+    - Replace demo data in `markets/page.tsx` with `GET /api/markets`
+    - Add market creation UI that calls `POST /api/markets/create`
 
 2. **Add XRP → FXRP minting page:**
-   - Create `frontend/app/mint/page.tsx`
-   - Integrate with your backend API (`/api/mint/*`)
-   - Use the same flow as `test-ui.html` but with Next.js components
+    - Create `frontend/app/mint/page.tsx`
+    - Integrate with your backend API (`/api/mint/*`)
+    - Use the same flow as `test-ui.html` but with Next.js components
 
 3. **Add smart account betting:**
-   - Update market detail page to support smart account betting
-   - Call `/api/smart-accounts/register-betting` and `/api/smart-accounts/send-betting-payment`
+    - Update market detail page to support smart account betting
+    - Call `/api/smart-accounts/register-betting` and `/api/smart-accounts/send-betting-payment`
 
 ### Priority 3: Environment Setup
 
 1. **Create `.env.local` for frontend:**
-   ```bash
-   NEXT_PUBLIC_COMPLETE_MARKETS_ADDRESS=0x...
-   NEXT_PUBLIC_FXRP_ADDRESS=0x...
-   NEXT_PUBLIC_API_URL=http://localhost:3001
-   ```
+
+    ```bash
+    NEXT_PUBLIC_COMPLETE_MARKETS_ADDRESS=0x...
+    NEXT_PUBLIC_FXRP_ADDRESS=0x...
+    NEXT_PUBLIC_API_URL=http://localhost:3001
+    ```
 
 2. **Update deployment scripts:**
-   - Export contract addresses to a format frontend can consume
-   - Or use environment variables
+    - Export contract addresses to a format frontend can consume
+    - Or use environment variables
 
 ### Priority 4: Testing
 
 1. **Test full flow:**
-   - XRP → FXRP via new UI
-   - Market creation via UI
-   - Betting via UI (both direct and smart account)
-   - Market resolution
-   - Share redemption
+    - XRP → FXRP via new UI
+    - Market creation via UI
+    - Betting via UI (both direct and smart account)
+    - Market resolution
+    - Share redemption
 
 2. **Verify backend integration:**
-   - All API endpoints work from frontend
-   - Error handling is graceful
-   - Loading states are shown
+    - All API endpoints work from frontend
+    - Error handling is graceful
+    - Loading states are shown
 
 ---
 
@@ -325,32 +345,32 @@ PREDICTION_MARKET: "0x0000000000000000000000000000000000000000"
 ### Strengths
 
 1. **Modern Design:**
-   - Clean, professional UI with Tailwind + DaisyUI
-   - Animated plasma background (eye-catching)
-   - Responsive layout
+    - Clean, professional UI with Tailwind + DaisyUI
+    - Animated plasma background (eye-catching)
+    - Responsive layout
 
 2. **Good UX Patterns:**
-   - Wallet connection via RainbowKit (standard)
-   - Clear navigation (Navbar)
-   - Portfolio page for user positions
+    - Wallet connection via RainbowKit (standard)
+    - Clear navigation (Navbar)
+    - Portfolio page for user positions
 
 3. **Type Safety:**
-   - Full TypeScript coverage
-   - Proper React hooks pattern
+    - Full TypeScript coverage
+    - Proper React hooks pattern
 
 ### Areas for Improvement
 
 1. **Loading States:**
-   - Add loading spinners for async operations
-   - Show transaction status (pending, confirming, success)
+    - Add loading spinners for async operations
+    - Show transaction status (pending, confirming, success)
 
 2. **Error Handling:**
-   - Display user-friendly error messages
-   - Handle network errors gracefully
+    - Display user-friendly error messages
+    - Handle network errors gracefully
 
 3. **Real-time Updates:**
-   - Poll for market updates
-   - Show live price feeds (FTSO)
+    - Poll for market updates
+    - Show live price feeds (FTSO)
 
 ---
 
@@ -383,6 +403,7 @@ User → Next.js Frontend → Backend API → Scripts → Contracts
 ```
 
 **Benefits:**
+
 - Backend handles complex flows (FAssets, XRPL, smart accounts)
 - Frontend handles UI/UX and direct contract reads
 - Best of both worlds
@@ -428,4 +449,3 @@ User → Next.js Frontend → Backend API → Scripts → Contracts
 
 **Generated:** February 7, 2026  
 **Status:** Analysis complete, action items identified
-

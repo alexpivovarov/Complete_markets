@@ -19,7 +19,9 @@ async function main() {
 
     if (personalAccount === "0x0000000000000000000000000000000000000000") {
         console.log("\n⚠️  Personal account not created yet.");
-        console.log("   It will be created automatically when you send your first XRPL payment with a smart account instruction.");
+        console.log(
+            "   It will be created automatically when you send your first XRPL payment with a smart account instruction."
+        );
     } else {
         const status = await checkPersonalAccount(xrplAddress);
         console.log(`\n💰 Account Status:`);
@@ -34,4 +36,3 @@ main()
         console.error(error);
         process.exit(1);
     });
-

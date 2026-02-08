@@ -1,10 +1,10 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import { useAccount } from 'wagmi';
-import { useParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
-import QRCode from 'react-qr-code';
+import { useState, useEffect } from "react";
+import { useAccount } from "wagmi";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import QRCode from "react-qr-code";
 import {
     useMarketInfo,
     useUserPosition,
@@ -14,9 +14,9 @@ import {
     fetchMarket,
     placeBetViaAPI,
     resolveMarket,
-} from '@/hooks/useCompleteMarkets';
-import { API_BASE_URL } from '@/lib/contracts';
-import FTSOPriceChart from '@/components/FTSOPriceChart';
+} from "@/hooks/useCompleteMarkets";
+import { API_BASE_URL } from "@/lib/contracts";
+import FTSOPriceChart from "@/components/FTSOPriceChart";
 
 export default function MarketDetailPage() {
     const params = useParams();
@@ -24,19 +24,26 @@ export default function MarketDetailPage() {
     const marketId = parseInt(params.id as string);
 
     const { address, isConnected } = useAccount();
-    const { market, tokens, refetch: refetchMarket, isLoading: isLoadingMarket, isError: isMarketError } = useMarketInfo(isNaN(marketId) ? undefined : marketId);
-    const { yesShares, noShares, refetch: refetchPosition } = useUserPosition(
-        isNaN(marketId) ? undefined : marketId,
-        address
-    );
+    const {
+        market,
+        tokens,
+        refetch: refetchMarket,
+        isLoading: isLoadingMarket,
+        isError: isMarketError,
+    } = useMarketInfo(isNaN(marketId) ? undefined : marketId);
+    const {
+        yesShares,
+        noShares,
+        refetch: refetchPosition,
+    } = useUserPosition(isNaN(marketId) ? undefined : marketId, address);
     const { balance: fxrpBalance, refetch: refetchBalance } = useFxrpBalance(address);
     const { placeBet, isPending: isPlacingBet, isConfirming, isSuccess, hash } = usePlaceBet();
     const { approve, isPending: isApproving, isSuccess: isApproved } = useApprove();
 
-    const [selectedOutcome, setSelectedOutcome] = useState<'yes' | 'no'>('yes');
-    const [amount, setAmount] = useState('');
-    const [bettingMethod, setBettingMethod] = useState<'direct' | 'smart-account'>('direct');
-    const [xrplAddress, setXrplAddress] = useState('');
+    const [selectedOutcome, setSelectedOutcome] = useState<"yes" | "no">("yes");
+    const [amount, setAmount] = useState("");
+    const [bettingMethod, setBettingMethod] = useState<"direct" | "smart-account">("direct");
+    const [xrplAddress, setXrplAddress] = useState("");
     const [isCheckingPayment, setIsCheckingPayment] = useState(false);
     const [mintPaymentDetails, setMintPaymentDetails] = useState<{
         agentAddress: string | null;
@@ -59,7 +66,7 @@ export default function MarketDetailPage() {
         personalAccount: string | null;
     }>({
         operationId: null,
-        status: 'idle',
+        status: "idle",
         memo: null,
         needsMint: false,
         reservationMemo: null,
@@ -76,7 +83,7 @@ export default function MarketDetailPage() {
 
     useEffect(() => {
         if (isNaN(marketId)) {
-            setError('Invalid market ID');
+            setError("Invalid market ID");
             setLoading(false);
             return;
         }
@@ -88,16 +95,16 @@ export default function MarketDetailPage() {
                 // Fetch from API first - this has the correct data
                 try {
                     const apiMarket = await fetchMarket(marketId);
-                    console.log('Market loaded from API:', apiMarket);
+                    console.log("Market loaded from API:", apiMarket);
                     setApiMarketData(apiMarket); // Store API data
                 } catch (apiErr) {
-                    console.warn('API fetch failed, relying on contract:', apiErr);
+                    console.warn("API fetch failed, relying on contract:", apiErr);
                 }
                 // Also refetch from contract (for real-time updates)
                 refetchMarket();
             } catch (err) {
-                console.error('Error loading market:', err);
-                setError(err instanceof Error ? err.message : 'Failed to load market');
+                console.error("Error loading market:", err);
+                setError(err instanceof Error ? err.message : "Failed to load market");
             } finally {
                 setLoading(false);
             }
@@ -122,9 +129,9 @@ export default function MarketDetailPage() {
     const handlePlaceBet = async () => {
         if (!amount || parseFloat(amount) <= 0 || !address) return;
 
-        if (bettingMethod === 'direct') {
+        if (bettingMethod === "direct") {
             // Direct contract call
-            placeBet(marketId, selectedOutcome === 'yes', amount);
+            placeBet(marketId, selectedOutcome === "yes", amount);
         } else {
             // Smart account betting
             await handleSmartAccountBet();
@@ -133,47 +140,47 @@ export default function MarketDetailPage() {
 
     const handleSmartAccountBet = async () => {
         if (!amount) {
-            alert('Please enter an amount');
+            alert("Please enter an amount");
             return;
         }
 
         if (!xrplAddress) {
-            alert('Please enter your XRPL address. This is used to derive your personal account on Flare.');
+            alert("Please enter your XRPL address. This is used to derive your personal account on Flare.");
             return;
         }
 
         if (parseFloat(amount) <= 0) {
-            alert('Amount must be greater than 0');
+            alert("Amount must be greater than 0");
             return;
         }
 
         try {
-            setSmartAccountStatus(prev => ({ ...prev, status: 'preparing' }));
+            setSmartAccountStatus((prev) => ({ ...prev, status: "preparing" }));
             setBettingError(null);
 
             // Convert amount to wei (18 decimals for FXRP)
             const amountValue = parseFloat(amount);
             if (isNaN(amountValue) || amountValue <= 0) {
-                throw new Error('Invalid amount');
+                throw new Error("Invalid amount");
             }
             const amountInWei = BigInt(Math.floor(amountValue * 1e18)).toString();
 
-            console.log('Preparing betting flow:', {
+            console.log("Preparing betting flow:", {
                 marketId,
-                isYes: selectedOutcome === 'yes',
+                isYes: selectedOutcome === "yes",
                 collateralAmount: amountInWei,
                 xrplAddress,
             });
 
             // Call the prepare endpoint - this checks account, registers instruction, provides payment details
             const response = await fetch(`${API_BASE_URL}/api/smart-accounts/bet-prepare`, {
-                method: 'POST',
+                method: "POST",
                 headers: {
-                    'Content-Type': 'application/json',
+                    "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
                     marketId: Number(marketId),
-                    isYes: selectedOutcome === 'yes',
+                    isYes: selectedOutcome === "yes",
                     collateralAmount: amountInWei,
                     xrplAddress,
                 }),
@@ -181,14 +188,14 @@ export default function MarketDetailPage() {
 
             if (!response.ok) {
                 const error = await response.json();
-                throw new Error(error.error || 'Failed to prepare betting flow');
+                throw new Error(error.error || "Failed to prepare betting flow");
             }
 
             const result = await response.json();
 
             setSmartAccountStatus({
                 operationId: null,
-                status: result.needsMint ? 'awaiting_mint' : 'awaiting_payment',
+                status: result.needsMint ? "awaiting_mint" : "awaiting_payment",
                 memo: result.bettingMemo,
                 needsMint: result.needsMint,
                 reservationMemo: result.mintingInstructions?.reservationMemo || null,
@@ -199,15 +206,19 @@ export default function MarketDetailPage() {
             });
 
             if (result.needsMint) {
-                alert('⚠️ Your personal account needs FXRP. You\'ll need to mint first. Check the payment instructions below.');
+                alert(
+                    "⚠️ Your personal account needs FXRP. You'll need to mint first. Check the payment instructions below."
+                );
             } else {
-                alert('✅ Betting instruction registered! Send the XRPL payment via Xaman wallet to complete your bet.');
+                alert(
+                    "✅ Betting instruction registered! Send the XRPL payment via Xaman wallet to complete your bet."
+                );
             }
         } catch (err) {
-            console.error('Smart account betting error:', err);
-            const errorMessage = err instanceof Error ? err.message : 'Smart account betting failed';
+            console.error("Smart account betting error:", err);
+            const errorMessage = err instanceof Error ? err.message : "Smart account betting failed";
             setBettingError(errorMessage);
-            setSmartAccountStatus(prev => ({ ...prev, status: 'failed' }));
+            setSmartAccountStatus((prev) => ({ ...prev, status: "failed" }));
             alert(`Error: ${errorMessage}`);
         }
     };
@@ -221,23 +232,26 @@ export default function MarketDetailPage() {
     };
 
     const copyToClipboard = (text: string, label: string) => {
-        navigator.clipboard.writeText(text).then(() => {
-            alert(`✅ ${label} copied to clipboard!`);
-        }).catch(() => {
-            // Fallback for older browsers
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-            alert(`✅ ${label} copied to clipboard!`);
-        });
+        navigator.clipboard
+            .writeText(text)
+            .then(() => {
+                alert(`✅ ${label} copied to clipboard!`);
+            })
+            .catch(() => {
+                // Fallback for older browsers
+                const textarea = document.createElement("textarea");
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand("copy");
+                document.body.removeChild(textarea);
+                alert(`✅ ${label} copied to clipboard!`);
+            });
     };
 
     const checkPaymentStatus = async () => {
         if (!xrplAddress) {
-            alert('Please enter your XRPL address first');
+            alert("Please enter your XRPL address first");
             return;
         }
 
@@ -246,7 +260,7 @@ export default function MarketDetailPage() {
             const response = await fetch(`${API_BASE_URL}/api/smart-accounts/check-payment/${xrplAddress}`);
 
             if (!response.ok) {
-                throw new Error('Failed to check payment status');
+                throw new Error("Failed to check payment status");
             }
 
             const result = await response.json();
@@ -257,25 +271,36 @@ export default function MarketDetailPage() {
                 refetchBalance();
 
                 // Update status based on what was found
-                if (BigInt(result.fxrpBalance || '0') > 0n && smartAccountStatus.status === 'awaiting_mint') {
+                if (BigInt(result.fxrpBalance || "0") > 0n && smartAccountStatus.status === "awaiting_mint") {
                     // FXRP was minted, move to betting payment step
-                    setSmartAccountStatus(prev => ({ ...prev, status: 'awaiting_payment' }));
-                    alert(`✅ Minting complete! You now have ${result.fxrpBalance} FXRP. Proceed to Step 2: Send betting payment.`);
-                } else if ((BigInt(result.yesShares || '0') > 0n || BigInt(result.noShares || '0') > 0n) && smartAccountStatus.status === 'awaiting_payment') {
+                    setSmartAccountStatus((prev) => ({ ...prev, status: "awaiting_payment" }));
+                    alert(
+                        `✅ Minting complete! You now have ${result.fxrpBalance} FXRP. Proceed to Step 2: Send betting payment.`
+                    );
+                } else if (
+                    (BigInt(result.yesShares || "0") > 0n || BigInt(result.noShares || "0") > 0n) &&
+                    smartAccountStatus.status === "awaiting_payment"
+                ) {
                     // Bet was placed
-                    setSmartAccountStatus(prev => ({ ...prev, status: 'payment_received' }));
-                    alert(`✅ Bet placed successfully!\n\nYes Shares: ${result.yesShares}\nNo Shares: ${result.noShares}`);
+                    setSmartAccountStatus((prev) => ({ ...prev, status: "payment_received" }));
+                    alert(
+                        `✅ Bet placed successfully!\n\nYes Shares: ${result.yesShares}\nNo Shares: ${result.noShares}`
+                    );
                 } else {
-                    setSmartAccountStatus(prev => ({ ...prev, status: 'payment_received' }));
-                    alert(`✅ ${result.message}\n\nFXRP Balance: ${result.fxrpBalance}\nYes Shares: ${result.yesShares}\nNo Shares: ${result.noShares}`);
+                    setSmartAccountStatus((prev) => ({ ...prev, status: "payment_received" }));
+                    alert(
+                        `✅ ${result.message}\n\nFXRP Balance: ${result.fxrpBalance}\nYes Shares: ${result.yesShares}\nNo Shares: ${result.noShares}`
+                    );
                 }
             } else {
                 // Only show alert on manual check, not auto-poll
-                alert(`⏳ ${result.message}\n\nMake sure you:\n1. Sent the XRPL payment with the correct memo\n2. Wait a few seconds for the transaction to be processed\n3. Try checking again`);
+                alert(
+                    `⏳ ${result.message}\n\nMake sure you:\n1. Sent the XRPL payment with the correct memo\n2. Wait a few seconds for the transaction to be processed\n3. Try checking again`
+                );
             }
         } catch (err) {
-            console.error('Error checking payment:', err);
-            alert(`Error: ${err instanceof Error ? err.message : 'Failed to check payment status'}`);
+            console.error("Error checking payment:", err);
+            alert(`Error: ${err instanceof Error ? err.message : "Failed to check payment status"}`);
         } finally {
             setIsCheckingPayment(false);
         }
@@ -283,7 +308,10 @@ export default function MarketDetailPage() {
 
     // Auto-poll payment status when awaiting payment (silent polling)
     useEffect(() => {
-        if ((smartAccountStatus.status === 'awaiting_mint' || smartAccountStatus.status === 'awaiting_payment') && xrplAddress) {
+        if (
+            (smartAccountStatus.status === "awaiting_mint" || smartAccountStatus.status === "awaiting_payment") &&
+            xrplAddress
+        ) {
             let pollCount = 0;
             const maxPolls = 60; // Poll for up to 10 minutes (60 * 10 seconds)
 
@@ -303,17 +331,23 @@ export default function MarketDetailPage() {
                             refetchPosition();
                             refetchBalance();
 
-                            if (BigInt(result.fxrpBalance || '0') > 0n && smartAccountStatus.status === 'awaiting_mint') {
-                                setSmartAccountStatus(prev => ({ ...prev, status: 'awaiting_payment' }));
-                            } else if ((BigInt(result.yesShares || '0') > 0n || BigInt(result.noShares || '0') > 0n) && smartAccountStatus.status === 'awaiting_payment') {
-                                setSmartAccountStatus(prev => ({ ...prev, status: 'payment_received' }));
+                            if (
+                                BigInt(result.fxrpBalance || "0") > 0n &&
+                                smartAccountStatus.status === "awaiting_mint"
+                            ) {
+                                setSmartAccountStatus((prev) => ({ ...prev, status: "awaiting_payment" }));
+                            } else if (
+                                (BigInt(result.yesShares || "0") > 0n || BigInt(result.noShares || "0") > 0n) &&
+                                smartAccountStatus.status === "awaiting_payment"
+                            ) {
+                                setSmartAccountStatus((prev) => ({ ...prev, status: "payment_received" }));
                             }
                             clearInterval(interval);
                         }
                     }
                 } catch (err) {
                     // Silent fail on auto-poll
-                    console.error('Auto-poll error:', err);
+                    console.error("Auto-poll error:", err);
                 }
             }, 10000); // Check every 10 seconds
 
@@ -322,14 +356,14 @@ export default function MarketDetailPage() {
     }, [smartAccountStatus.status, xrplAddress, API_BASE_URL, refetchPosition, refetchBalance]);
 
     const handleResolve = async () => {
-        if (!confirm('Are you sure you want to resolve this market?')) return;
+        if (!confirm("Are you sure you want to resolve this market?")) return;
 
         try {
             await resolveMarket(marketId);
-            alert('Market resolved successfully!');
+            alert("Market resolved successfully!");
             refetchMarket();
         } catch (err) {
-            alert(err instanceof Error ? err.message : 'Failed to resolve market');
+            alert(err instanceof Error ? err.message : "Failed to resolve market");
         }
     };
 
@@ -353,8 +387,8 @@ export default function MarketDetailPage() {
                     <h1 className="text-2xl font-bold mb-4">Market Not Found</h1>
                     <p className="text-gray-500 mb-4">
                         {error || isMarketError
-                            ? 'Failed to load market data. Please check if the market exists.'
-                            : 'Market does not exist'}
+                            ? "Failed to load market data. Please check if the market exists."
+                            : "Market does not exist"}
                     </p>
                     <div className="space-y-2">
                         <Link href="/markets" className="btn btn-primary rounded-full">
@@ -378,22 +412,30 @@ export default function MarketDetailPage() {
 
     // Merge API data with blockchain data
     // Use API data as fallback when blockchain data is missing or zero
-    const mergedMarket = market && apiMarketData ? {
-        ...market,
-        feedId: (market.feedId && market.feedId !== '0x00' && market.feedId !== '0x000000000000000000000000000000000000000000')
-            ? market.feedId
-            : apiMarketData.feedId,
-        targetPrice: (market.targetPrice && market.targetPrice !== '0' && market.targetPrice !== '0.0')
-            ? market.targetPrice
-            : apiMarketData.targetPrice.toString(), // API returns the value directly, not in wei
-        resolutionTime: (market.resolutionTime && market.resolutionTime !== 0)
-            ? market.resolutionTime
-            : apiMarketData.resolutionTime,
-        description: market.description || apiMarketData.description,
-    } : market;
+    const mergedMarket =
+        market && apiMarketData
+            ? {
+                  ...market,
+                  feedId:
+                      market.feedId &&
+                      market.feedId !== "0x00" &&
+                      market.feedId !== "0x000000000000000000000000000000000000000000"
+                          ? market.feedId
+                          : apiMarketData.feedId,
+                  targetPrice:
+                      market.targetPrice && market.targetPrice !== "0" && market.targetPrice !== "0.0"
+                          ? market.targetPrice
+                          : apiMarketData.targetPrice.toString(), // API returns the value directly, not in wei
+                  resolutionTime:
+                      market.resolutionTime && market.resolutionTime !== 0
+                          ? market.resolutionTime
+                          : apiMarketData.resolutionTime,
+                  description: market.description || apiMarketData.description,
+              }
+            : market;
 
     // If merged market data is still incomplete, show error
-    if (!mergedMarket || !mergedMarket.targetPrice || mergedMarket.targetPrice === '0.0') {
+    if (!mergedMarket || !mergedMarket.targetPrice || mergedMarket.targetPrice === "0.0") {
         return (
             <div className="min-h-screen bg-base-200 pt-20 flex items-center justify-center">
                 <div className="text-center">
@@ -409,7 +451,8 @@ export default function MarketDetailPage() {
                                 setError(null);
                                 refetchMarket();
                             }}
-                            className="btn btn-outline rounded-full ml-2">
+                            className="btn btn-outline rounded-full ml-2"
+                        >
                             Retry
                         </button>
                     </div>
@@ -431,31 +474,30 @@ export default function MarketDetailPage() {
     const yesPrice = totalCollateral > 0 ? yesCollateral / totalCollateral : 0.5;
     const noPrice = 1 - yesPrice;
 
-
     // Extract asset symbol from feedId
     const getAssetSymbol = () => {
         const feedIdStr = finalMarket.feedId.toString().toUpperCase();
-        console.log('Feed ID:', feedIdStr); // Debug log
+        console.log("Feed ID:", feedIdStr); // Debug log
 
         // Check for common asset symbols in the feedId
-        if (feedIdStr.includes('XRP') || feedIdStr.includes('5852502F')) return 'XRP'; // XRP hex
-        if (feedIdStr.includes('BTC') || feedIdStr.includes('4254432F')) return 'BTC'; // BTC hex
-        if (feedIdStr.includes('ETH') || feedIdStr.includes('4554482F')) return 'ETH'; // ETH hex
-        if (feedIdStr.includes('FLR') || feedIdStr.includes('464C522F')) return 'FLR'; // FLR hex
+        if (feedIdStr.includes("XRP") || feedIdStr.includes("5852502F")) return "XRP"; // XRP hex
+        if (feedIdStr.includes("BTC") || feedIdStr.includes("4254432F")) return "BTC"; // BTC hex
+        if (feedIdStr.includes("ETH") || feedIdStr.includes("4554482F")) return "ETH"; // ETH hex
+        if (feedIdStr.includes("FLR") || feedIdStr.includes("464C522F")) return "FLR"; // FLR hex
 
         // Default fallback - try to extract from hex if it's a bytes21
         // bytes21 format: 0x01 + category + base/quote
         // For crypto pairs: 0x01 + 4 bytes base + 2F (/) + 555344 (USD)
-        if (feedIdStr.startsWith('0X01')) {
+        if (feedIdStr.startsWith("0X01")) {
             // Try to decode the asset name from hex
             const hexPart = feedIdStr.slice(4); // Remove 0x01
-            if (hexPart.includes('5852502F555344')) return 'XRP'; // XRP/USD
-            if (hexPart.includes('4254432F555344')) return 'BTC'; // BTC/USD  
-            if (hexPart.includes('4554482F555344')) return 'ETH'; // ETH/USD
-            if (hexPart.includes('464C522F555344')) return 'FLR'; // FLR/USD
+            if (hexPart.includes("5852502F555344")) return "XRP"; // XRP/USD
+            if (hexPart.includes("4254432F555344")) return "BTC"; // BTC/USD
+            if (hexPart.includes("4554482F555344")) return "ETH"; // ETH/USD
+            if (hexPart.includes("464C522F555344")) return "FLR"; // FLR/USD
         }
 
-        return 'ASSET';
+        return "ASSET";
     };
 
     return (
@@ -468,10 +510,12 @@ export default function MarketDetailPage() {
                         <div className="card bg-base-100 shadow-sm border border-base-300/50">
                             <div className="card-body p-8">
                                 <div className="flex items-center gap-3 mb-6">
-                                    <span className="badge badge-sm bg-gray-100 text-gray-700 border-0 font-medium">{getAssetSymbol()}/USD</span>
+                                    <span className="badge badge-sm bg-gray-100 text-gray-700 border-0 font-medium">
+                                        {getAssetSymbol()}/USD
+                                    </span>
                                     {market.isResolved ? (
                                         <span className="badge badge-sm bg-green-50 text-green-700 border-0">
-                                            {market.outcome ? 'YES Won' : 'NO Won'}
+                                            {market.outcome ? "YES Won" : "NO Won"}
                                         </span>
                                     ) : (
                                         <span className="badge badge-sm bg-gray-50 text-gray-600 border-0">
@@ -482,18 +526,23 @@ export default function MarketDetailPage() {
 
                                 <h1 className="text-xl font-semibold mb-3 text-gray-900">{finalMarket.description}</h1>
                                 <p className="text-sm text-gray-600 leading-relaxed">
-                                    Resolves YES if price reaches ${parseFloat(finalMarket.targetPrice).toFixed(2)} or higher at expiration.
+                                    Resolves YES if price reaches ${parseFloat(finalMarket.targetPrice).toFixed(2)} or
+                                    higher at expiration.
                                 </p>
 
                                 {/* Price Display */}
                                 <div className="flex gap-12 mt-8 mb-6">
                                     <div>
                                         <div className="text-sm text-gray-500 mb-1">YES</div>
-                                        <div className="text-2xl font-semibold text-gray-900">{(yesPrice * 100).toFixed(1)}%</div>
+                                        <div className="text-2xl font-semibold text-gray-900">
+                                            {(yesPrice * 100).toFixed(1)}%
+                                        </div>
                                     </div>
                                     <div>
                                         <div className="text-sm text-gray-500 mb-1">NO</div>
-                                        <div className="text-2xl font-semibold text-gray-900">{(noPrice * 100).toFixed(1)}%</div>
+                                        <div className="text-2xl font-semibold text-gray-900">
+                                            {(noPrice * 100).toFixed(1)}%
+                                        </div>
                                     </div>
                                 </div>
 
@@ -516,7 +565,9 @@ export default function MarketDetailPage() {
                         {/* FTSO Price Chart */}
                         <div className="card bg-base-100 shadow-sm border border-base-300/50">
                             <div className="card-body p-8">
-                                <h3 className="text-sm font-semibold mb-6 text-gray-900 uppercase tracking-wide">FTSO Price Chart</h3>
+                                <h3 className="text-sm font-semibold mb-6 text-gray-900 uppercase tracking-wide">
+                                    FTSO Price Chart
+                                </h3>
                                 <FTSOPriceChart
                                     feedId={finalMarket.feedId}
                                     targetPrice={finalMarket.targetPrice}
@@ -528,19 +579,33 @@ export default function MarketDetailPage() {
                         {/* Market Stats */}
                         <div className="card bg-base-100 shadow-sm border border-base-300/50">
                             <div className="card-body p-8">
-                                <h3 className="text-sm font-semibold mb-8 text-gray-900 uppercase tracking-wide">Market Statistics</h3>
+                                <h3 className="text-sm font-semibold mb-8 text-gray-900 uppercase tracking-wide">
+                                    Market Statistics
+                                </h3>
                                 <div className="grid grid-cols-3 divide-x divide-gray-200">
                                     <div className="pr-6">
-                                        <div className="text-xs text-gray-500 mb-3 uppercase tracking-wide">Total Volume</div>
-                                        <div className="text-3xl font-semibold text-gray-900">${totalCollateral.toFixed(0)}</div>
+                                        <div className="text-xs text-gray-500 mb-3 uppercase tracking-wide">
+                                            Total Volume
+                                        </div>
+                                        <div className="text-3xl font-semibold text-gray-900">
+                                            ${totalCollateral.toFixed(0)}
+                                        </div>
                                     </div>
                                     <div className="px-6">
-                                        <div className="text-xs text-gray-500 mb-3 uppercase tracking-wide">YES Collateral</div>
-                                        <div className="text-3xl font-semibold text-gray-900">${yesCollateral.toFixed(0)}</div>
+                                        <div className="text-xs text-gray-500 mb-3 uppercase tracking-wide">
+                                            YES Collateral
+                                        </div>
+                                        <div className="text-3xl font-semibold text-gray-900">
+                                            ${yesCollateral.toFixed(0)}
+                                        </div>
                                     </div>
                                     <div className="pl-6">
-                                        <div className="text-xs text-gray-500 mb-3 uppercase tracking-wide">NO Collateral</div>
-                                        <div className="text-3xl font-semibold text-gray-900">${noCollateral.toFixed(0)}</div>
+                                        <div className="text-xs text-gray-500 mb-3 uppercase tracking-wide">
+                                            NO Collateral
+                                        </div>
+                                        <div className="text-3xl font-semibold text-gray-900">
+                                            ${noCollateral.toFixed(0)}
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -586,14 +651,14 @@ export default function MarketDetailPage() {
                                         {/* Betting Method Selection */}
                                         <div className="tabs tabs-boxed mb-4">
                                             <button
-                                                className={`tab ${bettingMethod === 'direct' ? 'tab-active' : ''}`}
-                                                onClick={() => setBettingMethod('direct')}
+                                                className={`tab ${bettingMethod === "direct" ? "tab-active" : ""}`}
+                                                onClick={() => setBettingMethod("direct")}
                                             >
                                                 Direct
                                             </button>
                                             <button
-                                                className={`tab ${bettingMethod === 'smart-account' ? 'tab-active' : ''}`}
-                                                onClick={() => setBettingMethod('smart-account')}
+                                                className={`tab ${bettingMethod === "smart-account" ? "tab-active" : ""}`}
+                                                onClick={() => setBettingMethod("smart-account")}
                                             >
                                                 Smart Account
                                             </button>
@@ -602,20 +667,22 @@ export default function MarketDetailPage() {
                                         {/* Outcome Selection */}
                                         <div className="grid grid-cols-2 gap-3 mb-6">
                                             <button
-                                                onClick={() => setSelectedOutcome('yes')}
-                                                className={`btn btn-md rounded-lg border-2 transition-all ${selectedOutcome === 'yes'
-                                                    ? 'bg-gray-900 text-white border-gray-900 hover:bg-gray-800'
-                                                    : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'
-                                                    }`}
+                                                onClick={() => setSelectedOutcome("yes")}
+                                                className={`btn btn-md rounded-lg border-2 transition-all ${
+                                                    selectedOutcome === "yes"
+                                                        ? "bg-gray-900 text-white border-gray-900 hover:bg-gray-800"
+                                                        : "bg-white text-gray-700 border-gray-300 hover:border-gray-400"
+                                                }`}
                                             >
                                                 YES
                                             </button>
                                             <button
-                                                onClick={() => setSelectedOutcome('no')}
-                                                className={`btn btn-md rounded-lg border-2 transition-all ${selectedOutcome === 'no'
-                                                    ? 'bg-gray-900 text-white border-gray-900 hover:bg-gray-800'
-                                                    : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'
-                                                    }`}
+                                                onClick={() => setSelectedOutcome("no")}
+                                                className={`btn btn-md rounded-lg border-2 transition-all ${
+                                                    selectedOutcome === "no"
+                                                        ? "bg-gray-900 text-white border-gray-900 hover:bg-gray-800"
+                                                        : "bg-white text-gray-700 border-gray-300 hover:border-gray-400"
+                                                }`}
                                             >
                                                 NO
                                             </button>
@@ -624,7 +691,9 @@ export default function MarketDetailPage() {
                                         {/* Amount Input */}
                                         <div className="form-control mb-6">
                                             <label className="label">
-                                                <span className="label-text text-xs font-medium text-gray-700">Amount (FXRP)</span>
+                                                <span className="label-text text-xs font-medium text-gray-700">
+                                                    Amount (FXRP)
+                                                </span>
                                                 <span className="label-text-alt text-xs text-gray-500">
                                                     Balance: {parseFloat(fxrpBalance).toFixed(2)}
                                                 </span>
@@ -639,7 +708,7 @@ export default function MarketDetailPage() {
                                         </div>
 
                                         {/* Smart Account XRPL Address */}
-                                        {bettingMethod === 'smart-account' && (
+                                        {bettingMethod === "smart-account" && (
                                             <div className="form-control mb-4">
                                                 <label className="label">
                                                     <span className="label-text">XRPL Address</span>
@@ -648,19 +717,20 @@ export default function MarketDetailPage() {
                                                     type="text"
                                                     placeholder="r..."
                                                     className="input input-bordered w-full"
-                                                    value={xrplAddress || ''}
+                                                    value={xrplAddress || ""}
                                                     onChange={(e) => {
                                                         try {
                                                             setXrplAddress(e.target.value);
                                                         } catch (err) {
-                                                            console.error('Error setting XRPL address:', err);
-                                                            setXrplAddress('');
+                                                            console.error("Error setting XRPL address:", err);
+                                                            setXrplAddress("");
                                                         }
                                                     }}
                                                 />
                                                 <label className="label">
                                                     <span className="label-text-alt">
-                                                        Your XRPL address - used to derive your personal account on Flare
+                                                        Your XRPL address - used to derive your personal account on
+                                                        Flare
                                                     </span>
                                                 </label>
                                             </div>
@@ -679,14 +749,18 @@ export default function MarketDetailPage() {
                                         )}
 
                                         {/* Action Buttons */}
-                                        {bettingMethod === 'direct' && (
+                                        {bettingMethod === "direct" && (
                                             <>
                                                 <button
                                                     onClick={handleApprove}
                                                     className="btn btn-block mb-3 bg-white text-gray-700 border-2 border-gray-300 hover:border-gray-400 hover:bg-gray-50 rounded-lg"
                                                     disabled={isApproving || isApproved}
                                                 >
-                                                    {isApproving ? 'Approving...' : isApproved ? 'Approved ✓' : 'Approve FXRP'}
+                                                    {isApproving
+                                                        ? "Approving..."
+                                                        : isApproved
+                                                          ? "Approved ✓"
+                                                          : "Approve FXRP"}
                                                 </button>
 
                                                 <button
@@ -694,172 +768,268 @@ export default function MarketDetailPage() {
                                                     className="btn btn-block bg-gray-900 text-white hover:bg-gray-800 border-0 rounded-lg"
                                                     disabled={isPlacingBet || isConfirming || !amount || !isApproved}
                                                 >
-                                                    {isPlacingBet || isConfirming ? 'Processing...' : `Bet ${selectedOutcome.toUpperCase()}`}
+                                                    {isPlacingBet || isConfirming
+                                                        ? "Processing..."
+                                                        : `Bet ${selectedOutcome.toUpperCase()}`}
                                                 </button>
                                             </>
                                         )}
 
-                                        {bettingMethod === 'smart-account' && (
+                                        {bettingMethod === "smart-account" && (
                                             <>
                                                 <button
                                                     onClick={handlePlaceBet}
-                                                    className={`btn btn-block rounded-full ${selectedOutcome === 'yes' ? 'btn-success' : 'btn-error'}`}
-                                                    disabled={smartAccountStatus.status === 'preparing' || smartAccountStatus.status === 'awaiting_mint' || smartAccountStatus.status === 'awaiting_payment' || !amount || !xrplAddress}
+                                                    className={`btn btn-block rounded-full ${selectedOutcome === "yes" ? "btn-success" : "btn-error"}`}
+                                                    disabled={
+                                                        smartAccountStatus.status === "preparing" ||
+                                                        smartAccountStatus.status === "awaiting_mint" ||
+                                                        smartAccountStatus.status === "awaiting_payment" ||
+                                                        !amount ||
+                                                        !xrplAddress
+                                                    }
                                                 >
-                                                    {smartAccountStatus.status === 'preparing' ? 'Preparing...' : smartAccountStatus.status === 'awaiting_mint' || smartAccountStatus.status === 'awaiting_payment' ? 'Awaiting Payment' : `Prepare Bet`}
+                                                    {smartAccountStatus.status === "preparing"
+                                                        ? "Preparing..."
+                                                        : smartAccountStatus.status === "awaiting_mint" ||
+                                                            smartAccountStatus.status === "awaiting_payment"
+                                                          ? "Awaiting Payment"
+                                                          : `Prepare Bet`}
                                                 </button>
 
                                                 {/* Payment Instructions */}
-                                                {smartAccountStatus.status === 'awaiting_mint' && smartAccountStatus.reservationMemo && (
-                                                    <div className="mt-4 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
-                                                        <div className="text-sm">
-                                                            <div className="font-bold mb-2 text-yellow-800">Step 1: Reserve Collateral (Instruction Fee)</div>
-                                                            <div className="mb-2 p-2 bg-yellow-100 rounded text-xs text-yellow-800">
-                                                                <strong>💡 Why 1 XRP?</strong> This is the <strong>instruction fee</strong> to reserve collateral for minting. After this completes (~30 seconds), you'll send <strong>{amount} XRP</strong> to actually mint <strong>{amount} FXRP</strong> (Step 2 will appear automatically).
-                                                            </div>
-                                                            <p className="text-yellow-700 mb-3">Scan this QR code with Xaman app on your phone to sign:</p>
-
-                                                            {/* QR Code */}
-                                                            <div className="flex justify-center mb-3">
-                                                                <div className="bg-white p-4 rounded-lg">
-                                                                    <QRCode
-                                                                        value={generateXamanQRData(
-                                                                            smartAccountStatus.reservationOperatorAddress || '',
-                                                                            '1',
-                                                                            smartAccountStatus.reservationMemo || ''
-                                                                        )}
-                                                                        size={200}
-                                                                        level="M"
-                                                                    />
+                                                {smartAccountStatus.status === "awaiting_mint" &&
+                                                    smartAccountStatus.reservationMemo && (
+                                                        <div className="mt-4 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
+                                                            <div className="text-sm">
+                                                                <div className="font-bold mb-2 text-yellow-800">
+                                                                    Step 1: Reserve Collateral (Instruction Fee)
                                                                 </div>
-                                                            </div>
-
-                                                            <div className="text-center mb-3">
-                                                                <p className="text-xs text-yellow-700 font-semibold">📱 Scan with Xaman App</p>
-                                                                <p className="text-xs text-yellow-600">1. Open Xaman app</p>
-                                                                <p className="text-xs text-yellow-600">2. Tap "Scan" or "Send" → "Scan QR"</p>
-                                                                <p className="text-xs text-yellow-600">3. Scan the QR code above</p>
-                                                                <p className="text-xs text-yellow-600">4. Review and sign on your phone</p>
-                                                            </div>
-
-                                                            <div className="text-xs font-mono break-all bg-white p-2 rounded mt-2 space-y-2">
-                                                                <div>
-                                                                    <div className="font-bold flex items-center justify-between">
-                                                                        <span>To:</span>
-                                                                        <button
-                                                                            onClick={() => copyToClipboard(smartAccountStatus.reservationOperatorAddress || '', 'Address')}
-                                                                            className="btn btn-xs btn-ghost"
-                                                                        >
-                                                                            📋 Copy
-                                                                        </button>
-                                                                    </div>
-                                                                    <div className="break-all">{smartAccountStatus.reservationOperatorAddress}</div>
+                                                                <div className="mb-2 p-2 bg-yellow-100 rounded text-xs text-yellow-800">
+                                                                    <strong>💡 Why 1 XRP?</strong> This is the{" "}
+                                                                    <strong>instruction fee</strong> to reserve
+                                                                    collateral for minting. After this completes (~30
+                                                                    seconds), you'll send <strong>{amount} XRP</strong>{" "}
+                                                                    to actually mint <strong>{amount} FXRP</strong>{" "}
+                                                                    (Step 2 will appear automatically).
                                                                 </div>
-                                                                <div>
-                                                                    <div className="font-bold flex items-center justify-between">
-                                                                        <span>Amount:</span>
-                                                                        <span>1 XRP</span>
-                                                                    </div>
-                                                                </div>
-                                                                <div>
-                                                                    <div className="font-bold flex items-center justify-between">
-                                                                        <span>Memo:</span>
-                                                                        <button
-                                                                            onClick={() => copyToClipboard(smartAccountStatus.reservationMemo || '', 'Memo')}
-                                                                            className="btn btn-xs btn-ghost"
-                                                                        >
-                                                                            📋 Copy
-                                                                        </button>
-                                                                    </div>
-                                                                    <div className="break-all">{smartAccountStatus.reservationMemo}</div>
-                                                                </div>
-                                                            </div>
-                                                            <p className="text-xs text-yellow-600 mt-2">⚠️ After sending, wait ~30 seconds, then send the mint payment (Step 2 will appear).</p>
-
-                                                            {/* Check Payment Button */}
-                                                            <button
-                                                                onClick={checkPaymentStatus}
-                                                                disabled={isCheckingPayment || !xrplAddress}
-                                                                className="btn btn-sm btn-outline btn-warning w-full mt-2"
-                                                            >
-                                                                {isCheckingPayment ? 'Checking...' : '✓ Check if Payment Received'}
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                )}
-
-                                                {smartAccountStatus.status === 'awaiting_payment' && smartAccountStatus.bettingMemo && (
-                                                    <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                                                        <div className="text-sm">
-                                                            <div className="font-bold mb-2 text-blue-800">Send Betting Payment</div>
-                                                            <div className="mb-2 p-2 bg-blue-100 rounded text-xs text-blue-800">
-                                                                <strong>💡 Why 1 XRP?</strong> This is the <strong>instruction fee</strong> to trigger your bet. Your <strong>{amount} FXRP</strong> bet amount is already in your personal account (or will be after minting).
-                                                            </div>
-                                                            <p className="text-blue-700 mb-3">Scan this QR code with Xaman app on your phone to sign:</p>
-
-                                                            {/* QR Code */}
-                                                            <div className="flex justify-center mb-3">
-                                                                <div className="bg-white p-4 rounded-lg">
-                                                                    <QRCode
-                                                                        value={generateXamanQRData(
-                                                                            smartAccountStatus.operatorAddress || '',
-                                                                            '1',
-                                                                            smartAccountStatus.bettingMemo || ''
-                                                                        )}
-                                                                        size={200}
-                                                                        level="M"
-                                                                    />
-                                                                </div>
-                                                            </div>
-
-                                                            <div className="text-center mb-3">
-                                                                <p className="text-xs text-blue-700 font-semibold">📱 Scan with Xaman App</p>
-                                                                <p className="text-xs text-blue-600">1. Open Xaman app</p>
-                                                                <p className="text-xs text-blue-600">2. Tap "Scan" or "Send" → "Scan QR"</p>
-                                                                <p className="text-xs text-blue-600">3. Scan the QR code above</p>
-                                                                <p className="text-xs text-blue-600">4. Review and sign on your phone</p>
-                                                            </div>
-
-                                                            <div className="text-xs font-mono break-all bg-white p-2 rounded mt-2 space-y-2">
-                                                                <div>
-                                                                    <div className="font-bold flex items-center justify-between">
-                                                                        <span>To:</span>
-                                                                        <button
-                                                                            onClick={() => copyToClipboard(smartAccountStatus.operatorAddress || '', 'Address')}
-                                                                            className="btn btn-xs btn-ghost"
-                                                                        >
-                                                                            📋 Copy
-                                                                        </button>
-                                                                    </div>
-                                                                    <div className="break-all">{smartAccountStatus.operatorAddress}</div>
-                                                                </div>
-                                                                <div>
-                                                                    <div className="font-bold flex items-center justify-between">
-                                                                        <span>Amount:</span>
-                                                                        <span>1 XRP</span>
-                                                                    </div>
-                                                                </div>
-                                                                <div>
-                                                                    <div className="font-bold flex items-center justify-between">
-                                                                        <span>Memo:</span>
-                                                                        <button
-                                                                            onClick={() => copyToClipboard(smartAccountStatus.bettingMemo || '', 'Memo')}
-                                                                            className="btn btn-xs btn-ghost"
-                                                                        >
-                                                                            📋 Copy
-                                                                        </button>
-                                                                    </div>
-                                                                    <div className="break-all">{smartAccountStatus.bettingMemo}</div>
-                                                                </div>
-                                                            </div>
-                                                            {smartAccountStatus.personalAccount && (
-                                                                <p className="text-xs text-blue-600 mt-2">
-                                                                    Your personal account: {smartAccountStatus.personalAccount}
+                                                                <p className="text-yellow-700 mb-3">
+                                                                    Scan this QR code with Xaman app on your phone to
+                                                                    sign:
                                                                 </p>
-                                                            )}
+
+                                                                {/* QR Code */}
+                                                                <div className="flex justify-center mb-3">
+                                                                    <div className="bg-white p-4 rounded-lg">
+                                                                        <QRCode
+                                                                            value={generateXamanQRData(
+                                                                                smartAccountStatus.reservationOperatorAddress ||
+                                                                                    "",
+                                                                                "1",
+                                                                                smartAccountStatus.reservationMemo || ""
+                                                                            )}
+                                                                            size={200}
+                                                                            level="M"
+                                                                        />
+                                                                    </div>
+                                                                </div>
+
+                                                                <div className="text-center mb-3">
+                                                                    <p className="text-xs text-yellow-700 font-semibold">
+                                                                        📱 Scan with Xaman App
+                                                                    </p>
+                                                                    <p className="text-xs text-yellow-600">
+                                                                        1. Open Xaman app
+                                                                    </p>
+                                                                    <p className="text-xs text-yellow-600">
+                                                                        2. Tap "Scan" or "Send" → "Scan QR"
+                                                                    </p>
+                                                                    <p className="text-xs text-yellow-600">
+                                                                        3. Scan the QR code above
+                                                                    </p>
+                                                                    <p className="text-xs text-yellow-600">
+                                                                        4. Review and sign on your phone
+                                                                    </p>
+                                                                </div>
+
+                                                                <div className="text-xs font-mono break-all bg-white p-2 rounded mt-2 space-y-2">
+                                                                    <div>
+                                                                        <div className="font-bold flex items-center justify-between">
+                                                                            <span>To:</span>
+                                                                            <button
+                                                                                onClick={() =>
+                                                                                    copyToClipboard(
+                                                                                        smartAccountStatus.reservationOperatorAddress ||
+                                                                                            "",
+                                                                                        "Address"
+                                                                                    )
+                                                                                }
+                                                                                className="btn btn-xs btn-ghost"
+                                                                            >
+                                                                                📋 Copy
+                                                                            </button>
+                                                                        </div>
+                                                                        <div className="break-all">
+                                                                            {
+                                                                                smartAccountStatus.reservationOperatorAddress
+                                                                            }
+                                                                        </div>
+                                                                    </div>
+                                                                    <div>
+                                                                        <div className="font-bold flex items-center justify-between">
+                                                                            <span>Amount:</span>
+                                                                            <span>1 XRP</span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div>
+                                                                        <div className="font-bold flex items-center justify-between">
+                                                                            <span>Memo:</span>
+                                                                            <button
+                                                                                onClick={() =>
+                                                                                    copyToClipboard(
+                                                                                        smartAccountStatus.reservationMemo ||
+                                                                                            "",
+                                                                                        "Memo"
+                                                                                    )
+                                                                                }
+                                                                                className="btn btn-xs btn-ghost"
+                                                                            >
+                                                                                📋 Copy
+                                                                            </button>
+                                                                        </div>
+                                                                        <div className="break-all">
+                                                                            {smartAccountStatus.reservationMemo}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                                <p className="text-xs text-yellow-600 mt-2">
+                                                                    ⚠️ After sending, wait ~30 seconds, then send the
+                                                                    mint payment (Step 2 will appear).
+                                                                </p>
+
+                                                                {/* Check Payment Button */}
+                                                                <button
+                                                                    onClick={checkPaymentStatus}
+                                                                    disabled={isCheckingPayment || !xrplAddress}
+                                                                    className="btn btn-sm btn-outline btn-warning w-full mt-2"
+                                                                >
+                                                                    {isCheckingPayment
+                                                                        ? "Checking..."
+                                                                        : "✓ Check if Payment Received"}
+                                                                </button>
+                                                            </div>
                                                         </div>
-                                                    </div>
-                                                )}
+                                                    )}
+
+                                                {smartAccountStatus.status === "awaiting_payment" &&
+                                                    smartAccountStatus.bettingMemo && (
+                                                        <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                                            <div className="text-sm">
+                                                                <div className="font-bold mb-2 text-blue-800">
+                                                                    Send Betting Payment
+                                                                </div>
+                                                                <div className="mb-2 p-2 bg-blue-100 rounded text-xs text-blue-800">
+                                                                    <strong>💡 Why 1 XRP?</strong> This is the{" "}
+                                                                    <strong>instruction fee</strong> to trigger your
+                                                                    bet. Your <strong>{amount} FXRP</strong> bet amount
+                                                                    is already in your personal account (or will be
+                                                                    after minting).
+                                                                </div>
+                                                                <p className="text-blue-700 mb-3">
+                                                                    Scan this QR code with Xaman app on your phone to
+                                                                    sign:
+                                                                </p>
+
+                                                                {/* QR Code */}
+                                                                <div className="flex justify-center mb-3">
+                                                                    <div className="bg-white p-4 rounded-lg">
+                                                                        <QRCode
+                                                                            value={generateXamanQRData(
+                                                                                smartAccountStatus.operatorAddress ||
+                                                                                    "",
+                                                                                "1",
+                                                                                smartAccountStatus.bettingMemo || ""
+                                                                            )}
+                                                                            size={200}
+                                                                            level="M"
+                                                                        />
+                                                                    </div>
+                                                                </div>
+
+                                                                <div className="text-center mb-3">
+                                                                    <p className="text-xs text-blue-700 font-semibold">
+                                                                        📱 Scan with Xaman App
+                                                                    </p>
+                                                                    <p className="text-xs text-blue-600">
+                                                                        1. Open Xaman app
+                                                                    </p>
+                                                                    <p className="text-xs text-blue-600">
+                                                                        2. Tap "Scan" or "Send" → "Scan QR"
+                                                                    </p>
+                                                                    <p className="text-xs text-blue-600">
+                                                                        3. Scan the QR code above
+                                                                    </p>
+                                                                    <p className="text-xs text-blue-600">
+                                                                        4. Review and sign on your phone
+                                                                    </p>
+                                                                </div>
+
+                                                                <div className="text-xs font-mono break-all bg-white p-2 rounded mt-2 space-y-2">
+                                                                    <div>
+                                                                        <div className="font-bold flex items-center justify-between">
+                                                                            <span>To:</span>
+                                                                            <button
+                                                                                onClick={() =>
+                                                                                    copyToClipboard(
+                                                                                        smartAccountStatus.operatorAddress ||
+                                                                                            "",
+                                                                                        "Address"
+                                                                                    )
+                                                                                }
+                                                                                className="btn btn-xs btn-ghost"
+                                                                            >
+                                                                                📋 Copy
+                                                                            </button>
+                                                                        </div>
+                                                                        <div className="break-all">
+                                                                            {smartAccountStatus.operatorAddress}
+                                                                        </div>
+                                                                    </div>
+                                                                    <div>
+                                                                        <div className="font-bold flex items-center justify-between">
+                                                                            <span>Amount:</span>
+                                                                            <span>1 XRP</span>
+                                                                        </div>
+                                                                    </div>
+                                                                    <div>
+                                                                        <div className="font-bold flex items-center justify-between">
+                                                                            <span>Memo:</span>
+                                                                            <button
+                                                                                onClick={() =>
+                                                                                    copyToClipboard(
+                                                                                        smartAccountStatus.bettingMemo ||
+                                                                                            "",
+                                                                                        "Memo"
+                                                                                    )
+                                                                                }
+                                                                                className="btn btn-xs btn-ghost"
+                                                                            >
+                                                                                📋 Copy
+                                                                            </button>
+                                                                        </div>
+                                                                        <div className="break-all">
+                                                                            {smartAccountStatus.bettingMemo}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                                {smartAccountStatus.personalAccount && (
+                                                                    <p className="text-xs text-blue-600 mt-2">
+                                                                        Your personal account:{" "}
+                                                                        {smartAccountStatus.personalAccount}
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                    )}
                                             </>
                                         )}
 
@@ -877,7 +1047,7 @@ export default function MarketDetailPage() {
                                         )}
 
                                         {/* Smart Account Status */}
-                                        {bettingMethod === 'smart-account' && smartAccountStatus.status !== 'idle' && (
+                                        {bettingMethod === "smart-account" && smartAccountStatus.status !== "idle" && (
                                             <div className="mt-4 p-4 bg-base-200 rounded-lg">
                                                 <p className="text-sm font-semibold mb-2">Status:</p>
                                                 <p className="text-xs text-gray-500">{smartAccountStatus.status}</p>
@@ -897,19 +1067,27 @@ export default function MarketDetailPage() {
                         {isConnected && (
                             <div className="card bg-base-100 shadow-sm border border-base-300/50">
                                 <div className="card-body p-8">
-                                    <h3 className="text-sm font-semibold mb-6 text-gray-900 uppercase tracking-wide">Your Position</h3>
+                                    <h3 className="text-sm font-semibold mb-6 text-gray-900 uppercase tracking-wide">
+                                        Your Position
+                                    </h3>
                                     <div className="space-y-4">
                                         <div className="flex justify-between items-center py-3 border-b border-gray-100">
                                             <span className="text-sm text-gray-600">YES Shares</span>
-                                            <span className="text-lg font-semibold text-gray-900">{parseFloat(yesShares).toFixed(2)}</span>
+                                            <span className="text-lg font-semibold text-gray-900">
+                                                {parseFloat(yesShares).toFixed(2)}
+                                            </span>
                                         </div>
                                         <div className="flex justify-between items-center py-3 border-b border-gray-100">
                                             <span className="text-sm text-gray-600">NO Shares</span>
-                                            <span className="text-lg font-semibold text-gray-900">{parseFloat(noShares).toFixed(2)}</span>
+                                            <span className="text-lg font-semibold text-gray-900">
+                                                {parseFloat(noShares).toFixed(2)}
+                                            </span>
                                         </div>
                                         <div className="flex justify-between items-center py-3">
                                             <span className="text-sm text-gray-600">FXRP Balance</span>
-                                            <span className="text-lg font-semibold text-gray-900">{parseFloat(fxrpBalance).toFixed(2)}</span>
+                                            <span className="text-lg font-semibold text-gray-900">
+                                                {parseFloat(fxrpBalance).toFixed(2)}
+                                            </span>
                                         </div>
                                     </div>
                                 </div>

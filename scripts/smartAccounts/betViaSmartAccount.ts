@@ -1,13 +1,13 @@
 /**
  * Complete Smart Account Betting Flow
- * 
+ *
  * Flow:
  * 1. Reserve collateral (via smart account)
  * 2. Make the mint payment
  * 3. Register custom instruction for betting (approve + placeBet)
  * 4. Send XRPL payment to trigger bet
  * 5. User receives Yes/No tokens
- * 
+ *
  * Usage:
  * MARKET_ID=0 IS_YES=true COLLATERAL_AMOUNT=10000000000000000000 LOTS=1 XRPL_ADDRESS=r... npx hardhat run scripts/smartAccounts/betViaSmartAccount.ts --network coston2
  */
@@ -213,4 +213,3 @@ main()
         console.error(error);
         process.exit(1);
     });
-

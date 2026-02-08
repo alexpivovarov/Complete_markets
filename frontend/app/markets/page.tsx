@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { fetchMarkets } from '@/hooks/useCompleteMarkets';
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { fetchMarkets } from "@/hooks/useCompleteMarkets";
 
 interface Market {
     marketId: number;
@@ -29,10 +29,10 @@ function MarketCard({ market }: { market: Market }) {
 
     // Extract asset symbol from feedId or description
     const getAssetSymbol = () => {
-        if (market.feedId.includes('XRP')) return 'XRP';
-        if (market.feedId.includes('BTC')) return 'BTC';
-        if (market.feedId.includes('ETH')) return 'ETH';
-        return 'ASSET';
+        if (market.feedId.includes("XRP")) return "XRP";
+        if (market.feedId.includes("BTC")) return "BTC";
+        if (market.feedId.includes("ETH")) return "ETH";
+        return "ASSET";
     };
 
     return (
@@ -44,7 +44,9 @@ function MarketCard({ market }: { market: Market }) {
                         {market.isResolved ? (
                             <span className="badge badge-success">Resolved</span>
                         ) : (
-                            <span className="text-sm text-gray-500">{daysLeft}d {hoursLeft}h left</span>
+                            <span className="text-sm text-gray-500">
+                                {daysLeft}d {hoursLeft}h left
+                            </span>
                         )}
                     </div>
 
@@ -57,17 +59,16 @@ function MarketCard({ market }: { market: Market }) {
                                 <div className="text-xs text-gray-500">YES</div>
                             </div>
                             <div className="text-center">
-                                <div className="text-2xl font-bold text-error">{((1 - yesPrice) * 100).toFixed(0)}%</div>
+                                <div className="text-2xl font-bold text-error">
+                                    {((1 - yesPrice) * 100).toFixed(0)}%
+                                </div>
                                 <div className="text-xs text-gray-500">NO</div>
                             </div>
                         </div>
                     </div>
 
                     <div className="w-full bg-base-200 rounded-full h-2 mb-4">
-                        <div
-                            className="bg-success h-2 rounded-full"
-                            style={{ width: `${yesPrice * 100}%` }}
-                        />
+                        <div className="bg-success h-2 rounded-full" style={{ width: `${yesPrice * 100}%` }} />
                     </div>
 
                     <div className="flex justify-between text-sm text-gray-500">
@@ -92,7 +93,7 @@ export default function MarketsPage() {
                 const data = await fetchMarkets();
                 setMarkets(data);
             } catch (err) {
-                setError(err instanceof Error ? err.message : 'Failed to load markets');
+                setError(err instanceof Error ? err.message : "Failed to load markets");
             } finally {
                 setLoading(false);
             }

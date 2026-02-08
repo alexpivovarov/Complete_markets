@@ -1,16 +1,14 @@
-'use client';
+"use client";
 
-import { ConnectButton } from '@rainbow-me/rainbowkit';
-import Link from 'next/link';
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import Link from "next/link";
 
 export default function Navbar() {
     return (
         <nav className="navbar bg-base-100/80 backdrop-blur-md fixed top-0 z-50 border-b border-base-300">
             <div className="navbar-start">
                 <Link href="/" className="flex items-center gap-2 px-2">
-                    <span className="text-2xl font-bold text-gray-900 tracking-tight">
-                        FUniverse
-                    </span>
+                    <span className="text-2xl font-bold text-gray-900 tracking-tight">FUniverse</span>
                 </Link>
             </div>
 
@@ -36,25 +34,18 @@ export default function Navbar() {
 
             <div className="navbar-end">
                 <ConnectButton.Custom>
-                    {({
-                        account,
-                        chain,
-                        openAccountModal,
-                        openChainModal,
-                        openConnectModal,
-                        mounted,
-                    }) => {
+                    {({ account, chain, openAccountModal, openChainModal, openConnectModal, mounted }) => {
                         const ready = mounted;
                         const connected = ready && account && chain;
 
                         return (
                             <div
                                 {...(!ready && {
-                                    'aria-hidden': true,
+                                    "aria-hidden": true,
                                     style: {
                                         opacity: 0,
-                                        pointerEvents: 'none',
-                                        userSelect: 'none',
+                                        pointerEvents: "none",
+                                        userSelect: "none",
                                     },
                                 })}
                             >
@@ -83,10 +74,7 @@ export default function Navbar() {
 
                                     return (
                                         <div className="flex items-center gap-2">
-                                            <button
-                                                onClick={openChainModal}
-                                                className="btn btn-ghost btn-sm"
-                                            >
+                                            <button onClick={openChainModal} className="btn btn-ghost btn-sm">
                                                 {chain.name}
                                             </button>
                                             <button

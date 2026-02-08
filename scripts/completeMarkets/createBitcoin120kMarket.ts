@@ -57,7 +57,9 @@ async function main() {
 
         console.log("\n✅ Market is ready for betting!");
         console.log("\n💡 To bet via smart account:");
-        console.log(`   MARKET_ID=${marketId.toString()} IS_YES=true COLLATERAL_AMOUNT=10000000000000000000 LOTS=1 XRPL_SECRET=your_secret npx hardhat run scripts/smartAccounts/betViaSmartAccount.ts --network coston2`);
+        console.log(
+            `   MARKET_ID=${marketId.toString()} IS_YES=true COLLATERAL_AMOUNT=10000000000000000000 LOTS=1 XRPL_SECRET=your_secret npx hardhat run scripts/smartAccounts/betViaSmartAccount.ts --network coston2`
+        );
     } else {
         console.log("⚠️  Could not find MarketCreated event");
     }
@@ -69,4 +71,3 @@ main()
         console.error(error);
         process.exit(1);
     });
-

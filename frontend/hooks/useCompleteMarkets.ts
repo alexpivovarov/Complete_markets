@@ -6,13 +6,19 @@ import { parseEther, formatEther } from "viem";
 
 // Read market info
 export function useMarketInfo(marketId: number | undefined) {
-    const { data: market, refetch, isLoading, isError } = useReadContract({
+    const {
+        data: market,
+        refetch,
+        isLoading,
+        isError,
+    } = useReadContract({
         address: CONTRACTS.COMPLETE_MARKETS as `0x${string}`,
         abi: COMPLETE_MARKETS_ABI,
         functionName: "markets",
         args: marketId !== undefined ? [BigInt(marketId)] : undefined,
         query: {
-            enabled: marketId !== undefined && CONTRACTS.COMPLETE_MARKETS !== "0x0000000000000000000000000000000000000000",
+            enabled:
+                marketId !== undefined && CONTRACTS.COMPLETE_MARKETS !== "0x0000000000000000000000000000000000000000",
         },
     });
 
@@ -22,7 +28,8 @@ export function useMarketInfo(marketId: number | undefined) {
         functionName: "marketTokens",
         args: marketId !== undefined ? [BigInt(marketId)] : undefined,
         query: {
-            enabled: marketId !== undefined && CONTRACTS.COMPLETE_MARKETS !== "0x0000000000000000000000000000000000000000",
+            enabled:
+                marketId !== undefined && CONTRACTS.COMPLETE_MARKETS !== "0x0000000000000000000000000000000000000000",
         },
     });
 
@@ -39,18 +46,20 @@ export function useMarketInfo(marketId: number | undefined) {
     }
 
     // Handle both array and object formats
-    const marketData = Array.isArray(market) ? {
-        marketId: market[0],
-        description: market[1],
-        feedId: market[2],
-        targetPrice: market[3],
-        resolutionTime: market[4],
-        isResolved: market[5],
-        outcome: market[6],
-        totalYesCollateral: market[7],
-        totalNoCollateral: market[8],
-        creator: market[9],
-    } : market;
+    const marketData = Array.isArray(market)
+        ? {
+              marketId: market[0],
+              description: market[1],
+              feedId: market[2],
+              targetPrice: market[3],
+              resolutionTime: market[4],
+              isResolved: market[5],
+              outcome: market[6],
+              totalYesCollateral: market[7],
+              totalNoCollateral: market[8],
+              creator: market[9],
+          }
+        : market;
 
     // Check if essential fields exist
     if (marketData.marketId === undefined || marketData.targetPrice === undefined || marketData.targetPrice === null) {
@@ -267,4 +276,3 @@ export async function resolveMarket(marketId: number) {
     }
     return await response.json();
 }
-

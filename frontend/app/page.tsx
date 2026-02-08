@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 import PlasmaBackground from "@/components/PlasmaBackground";
 import Link from "next/link";
@@ -20,15 +20,16 @@ export default function Home() {
                 <h1 className="text-9xl font-black tracking-tighter text-secondary font-[family-name:var(--font-space-grotesk)]">
                     F<span className="text-primary">Universe</span>
                 </h1>
-                <p className="text-2xl mt-6 font-light text-black">
-                    Prediction Markets on Flare Network
-                </p>
+                <p className="text-2xl mt-6 font-light text-black">Prediction Markets on Flare Network</p>
                 <p className="text-lg mt-4 text-black max-w-2xl text-center leading-relaxed">
                     Bet on price movements using FXRP collateral. <br />
                     Trustless resolution via FTSO price feeds.
                 </p>
                 <div className="flex gap-4 mt-16">
-                    <Link href="/markets" className="btn btn-primary btn-lg rounded-full px-8 min-w-[200px] shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all">
+                    <Link
+                        href="/markets"
+                        className="btn btn-primary btn-lg rounded-full px-8 min-w-[200px] shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all"
+                    >
                         Browse Markets
                     </Link>
                     {!isConnected ? (
@@ -39,7 +40,10 @@ export default function Home() {
                             Connect
                         </button>
                     ) : (
-                        <Link href="/portfolio" className="btn btn-outline btn-lg rounded-full px-8 min-w-[200px] border-secondary/70 text-secondary hover:bg-secondary/10 transition-all">
+                        <Link
+                            href="/portfolio"
+                            className="btn btn-outline btn-lg rounded-full px-8 min-w-[200px] border-secondary/70 text-secondary hover:bg-secondary/10 transition-all"
+                        >
                             Portfolio
                         </Link>
                     )}
@@ -58,21 +62,27 @@ export default function Home() {
                         <div className="card bg-base-100 shadow-sm hover:shadow-md transition-shadow duration-300 border border-base-300/50">
                             <div className="card-body items-center text-center p-10">
                                 <h3 className="card-title text-xl mb-3">Get FXRP</h3>
-                                <p className="text-gray-500 leading-relaxed">Convert XRP to FXRP trustlessly using Flare&apos;s FAssets system.</p>
+                                <p className="text-gray-500 leading-relaxed">
+                                    Convert XRP to FXRP trustlessly using Flare&apos;s FAssets system.
+                                </p>
                             </div>
                         </div>
 
                         <div className="card bg-base-100 shadow-sm hover:shadow-md transition-shadow duration-300 border border-base-300/50">
                             <div className="card-body items-center text-center p-10">
                                 <h3 className="card-title text-xl mb-3">Place Bets</h3>
-                                <p className="text-gray-500 leading-relaxed">Use FXRP collateral to take positions on asset price movements.</p>
+                                <p className="text-gray-500 leading-relaxed">
+                                    Use FXRP collateral to take positions on asset price movements.
+                                </p>
                             </div>
                         </div>
 
                         <div className="card bg-base-100 shadow-sm hover:shadow-md transition-shadow duration-300 border border-base-300/50">
                             <div className="card-body items-center text-center p-10">
                                 <h3 className="card-title text-xl mb-3">Auto Resolution</h3>
-                                <p className="text-gray-500 leading-relaxed">Markets resolve automatically via decentralized FTSO price feeds.</p>
+                                <p className="text-gray-500 leading-relaxed">
+                                    Markets resolve automatically via decentralized FTSO price feeds.
+                                </p>
                             </div>
                         </div>
                     </div>

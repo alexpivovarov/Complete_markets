@@ -7,7 +7,7 @@ import Navbar from "@/components/Navbar";
 const inter = Inter({ subsets: ["latin"] });
 const spaceGrotesk = Space_Grotesk({
     subsets: ["latin"],
-    variable: '--font-space-grotesk'
+    variable: "--font-space-grotesk",
 });
 
 export const metadata: Metadata = {

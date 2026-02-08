@@ -1,13 +1,13 @@
 /**
  * Complete Smart Account Betting Flow
- * 
+ *
  * This script orchestrates the complete flow:
  * 1. Reserve collateral (if needed)
  * 2. Make the mint payment (if needed)
  * 3. Register custom instruction for betting
  * 4. Send XRPL payment to trigger bet
  * 5. Verify Yes/No tokens received
- * 
+ *
  * Usage:
  * MARKET_ID=0 IS_YES=true COLLATERAL_AMOUNT=10000000000000000000 LOTS=1 XRPL_SECRET=s... npx hardhat run scripts/smartAccounts/completeBetFlow.ts --network coston2
  */
@@ -200,7 +200,7 @@ async function main() {
         }
 
         console.log("=== Flow Complete ===\n");
-        
+
         // Output JSON for backend parsing
         console.log(JSON.stringify(result));
     } catch (error: any) {
@@ -217,4 +217,3 @@ main()
         console.error(error);
         process.exit(1);
     });
-

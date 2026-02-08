@@ -55,7 +55,9 @@ export default function TestAPIPage() {
             const data = await response.json();
             if (response.ok) {
                 setMintingStatus(data);
-                alert(`✅ Minting initiated!\nReservation ID: ${data.reservationId}\nSend ${data.amountXRP} XRP to ${data.paymentAddress}\nMemo: ${data.paymentReference}`);
+                alert(
+                    `✅ Minting initiated!\nReservation ID: ${data.reservationId}\nSend ${data.amountXRP} XRP to ${data.paymentAddress}\nMemo: ${data.paymentReference}`
+                );
             } else {
                 alert(`❌ Error: ${data.error}`);
             }
@@ -184,10 +186,7 @@ export default function TestAPIPage() {
             {/* Connection Test */}
             <div className="mb-6 p-4 bg-gray-100 rounded">
                 <h2 className="text-xl font-semibold mb-2">API Connection</h2>
-                <button
-                    onClick={testConnection}
-                    className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                >
+                <button onClick={testConnection} className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
                     Test Connection
                 </button>
                 <p className="text-sm text-gray-600 mt-2">API URL: {API_BASE_URL}</p>
@@ -205,10 +204,18 @@ export default function TestAPIPage() {
                 </button>
                 {mintingStatus && (
                     <div className="mt-4 p-3 bg-white rounded">
-                        <p><strong>Reservation ID:</strong> {mintingStatus.reservationId}</p>
-                        <p><strong>Send:</strong> {mintingStatus.amountXRP} XRP</p>
-                        <p><strong>To:</strong> {mintingStatus.paymentAddress}</p>
-                        <p><strong>Memo:</strong> {mintingStatus.paymentReference}</p>
+                        <p>
+                            <strong>Reservation ID:</strong> {mintingStatus.reservationId}
+                        </p>
+                        <p>
+                            <strong>Send:</strong> {mintingStatus.amountXRP} XRP
+                        </p>
+                        <p>
+                            <strong>To:</strong> {mintingStatus.paymentAddress}
+                        </p>
+                        <p>
+                            <strong>Memo:</strong> {mintingStatus.paymentReference}
+                        </p>
                     </div>
                 )}
             </div>
@@ -245,14 +252,13 @@ export default function TestAPIPage() {
                 <h2 className="text-xl font-semibold mb-4">Markets ({markets.length})</h2>
                 {loading && <p>Loading...</p>}
                 {error && <p className="text-red-600">Error: {error}</p>}
-                {markets.length === 0 && !loading && (
-                    <p className="text-gray-600">No markets yet. Create one above!</p>
-                )}
+                {markets.length === 0 && !loading && <p className="text-gray-600">No markets yet. Create one above!</p>}
                 {markets.map((market) => (
                     <div key={market.marketId} className="mb-4 p-4 border rounded">
                         <h3 className="font-semibold">{market.description}</h3>
                         <p className="text-sm text-gray-600">
-                            Target: ${market.targetPrice} | Resolves: {new Date(market.resolutionTime * 1000).toLocaleString()}
+                            Target: ${market.targetPrice} | Resolves:{" "}
+                            {new Date(market.resolutionTime * 1000).toLocaleString()}
                         </p>
                         <p className="text-sm">
                             YES: {market.totalYesCollateral} FXRP | NO: {market.totalNoCollateral} FXRP
@@ -284,4 +290,3 @@ export default function TestAPIPage() {
         </div>
     );
 }
-
