@@ -16,6 +16,7 @@ import {
     resolveMarket,
 } from '@/hooks/useCompleteMarkets';
 import { API_BASE_URL } from '@/lib/contracts';
+import FTSOPriceChart from '@/components/FTSOPriceChart';
 
 export default function MarketDetailPage() {
     const params = useParams();
@@ -71,6 +72,8 @@ export default function MarketDetailPage() {
     const [error, setError] = useState<string | null>(null);
     const [bettingError, setBettingError] = useState<string | null>(null);
 
+    const [apiMarketData, setApiMarketData] = useState<any>(null);
+
     useEffect(() => {
         if (isNaN(marketId)) {
             setError('Invalid market ID');
@@ -82,15 +85,15 @@ export default function MarketDetailPage() {
             try {
                 setLoading(true);
                 setError(null);
-                // Try to fetch from API first as fallback
+                // Fetch from API first - this has the correct data
                 try {
                     const apiMarket = await fetchMarket(marketId);
-                    // If API succeeds but contract doesn't, we still have data
                     console.log('Market loaded from API:', apiMarket);
+                    setApiMarketData(apiMarket); // Store API data
                 } catch (apiErr) {
                     console.warn('API fetch failed, relying on contract:', apiErr);
                 }
-                // Refetch from contract
+                // Also refetch from contract (for real-time updates)
                 refetchMarket();
             } catch (err) {
                 console.error('Error loading market:', err);
@@ -373,8 +376,24 @@ export default function MarketDetailPage() {
         );
     }
 
-    // If market data is incomplete, show error but still allow viewing
-    if (!market || !market.targetPrice || market.targetPrice === '0.0') {
+    // Merge API data with blockchain data
+    // Use API data as fallback when blockchain data is missing or zero
+    const mergedMarket = market && apiMarketData ? {
+        ...market,
+        feedId: (market.feedId && market.feedId !== '0x00' && market.feedId !== '0x000000000000000000000000000000000000000000')
+            ? market.feedId
+            : apiMarketData.feedId,
+        targetPrice: (market.targetPrice && market.targetPrice !== '0' && market.targetPrice !== '0.0')
+            ? market.targetPrice
+            : apiMarketData.targetPrice.toString(), // API returns the value directly, not in wei
+        resolutionTime: (market.resolutionTime && market.resolutionTime !== 0)
+            ? market.resolutionTime
+            : apiMarketData.resolutionTime,
+        description: market.description || apiMarketData.description,
+    } : market;
+
+    // If merged market data is still incomplete, show error
+    if (!mergedMarket || !mergedMarket.targetPrice || mergedMarket.targetPrice === '0.0') {
         return (
             <div className="min-h-screen bg-base-200 pt-20 flex items-center justify-center">
                 <div className="text-center">
@@ -390,8 +409,7 @@ export default function MarketDetailPage() {
                                 setError(null);
                                 refetchMarket();
                             }}
-                            className="btn btn-outline rounded-full ml-2"
-                        >
+                            className="btn btn-outline rounded-full ml-2">
                             Retry
                         </button>
                     </div>
@@ -400,21 +418,43 @@ export default function MarketDetailPage() {
         );
     }
 
-    const timeLeft = market.resolutionTime * 1000 - Date.now();
+    // Use merged market for all calculations
+    const finalMarket = mergedMarket;
+
+    const timeLeft = finalMarket.resolutionTime * 1000 - Date.now();
     const daysLeft = Math.max(0, Math.floor(timeLeft / (1000 * 60 * 60 * 24)));
     const hoursLeft = Math.max(0, Math.floor((timeLeft % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)));
 
-    const totalCollateral = parseFloat(market.totalYesCollateral) + parseFloat(market.totalNoCollateral);
-    const yesCollateral = parseFloat(market.totalYesCollateral);
-    const noCollateral = parseFloat(market.totalNoCollateral);
+    const totalCollateral = parseFloat(finalMarket.totalYesCollateral) + parseFloat(finalMarket.totalNoCollateral);
+    const yesCollateral = parseFloat(finalMarket.totalYesCollateral);
+    const noCollateral = parseFloat(finalMarket.totalNoCollateral);
     const yesPrice = totalCollateral > 0 ? yesCollateral / totalCollateral : 0.5;
     const noPrice = 1 - yesPrice;
 
+
     // Extract asset symbol from feedId
     const getAssetSymbol = () => {
-        if (market.feedId.includes('XRP')) return 'XRP';
-        if (market.feedId.includes('BTC')) return 'BTC';
-        if (market.feedId.includes('ETH')) return 'ETH';
+        const feedIdStr = finalMarket.feedId.toString().toUpperCase();
+        console.log('Feed ID:', feedIdStr); // Debug log
+
+        // Check for common asset symbols in the feedId
+        if (feedIdStr.includes('XRP') || feedIdStr.includes('5852502F')) return 'XRP'; // XRP hex
+        if (feedIdStr.includes('BTC') || feedIdStr.includes('4254432F')) return 'BTC'; // BTC hex
+        if (feedIdStr.includes('ETH') || feedIdStr.includes('4554482F')) return 'ETH'; // ETH hex
+        if (feedIdStr.includes('FLR') || feedIdStr.includes('464C522F')) return 'FLR'; // FLR hex
+
+        // Default fallback - try to extract from hex if it's a bytes21
+        // bytes21 format: 0x01 + category + base/quote
+        // For crypto pairs: 0x01 + 4 bytes base + 2F (/) + 555344 (USD)
+        if (feedIdStr.startsWith('0X01')) {
+            // Try to decode the asset name from hex
+            const hexPart = feedIdStr.slice(4); // Remove 0x01
+            if (hexPart.includes('5852502F555344')) return 'XRP'; // XRP/USD
+            if (hexPart.includes('4254432F555344')) return 'BTC'; // BTC/USD  
+            if (hexPart.includes('4554482F555344')) return 'ETH'; // ETH/USD
+            if (hexPart.includes('464C522F555344')) return 'FLR'; // FLR/USD
+        }
+
         return 'ASSET';
     };
 
@@ -440,9 +480,9 @@ export default function MarketDetailPage() {
                                     )}
                                 </div>
 
-                                <h1 className="text-xl font-semibold mb-3 text-gray-900">{market.description}</h1>
+                                <h1 className="text-xl font-semibold mb-3 text-gray-900">{finalMarket.description}</h1>
                                 <p className="text-sm text-gray-600 leading-relaxed">
-                                    Resolves YES if price reaches ${parseFloat(market.targetPrice).toFixed(2)} or higher at expiration.
+                                    Resolves YES if price reaches ${parseFloat(finalMarket.targetPrice).toFixed(2)} or higher at expiration.
                                 </p>
 
                                 {/* Price Display */}
@@ -470,6 +510,18 @@ export default function MarketDetailPage() {
                                         />
                                     </div>
                                 </div>
+                            </div>
+                        </div>
+
+                        {/* FTSO Price Chart */}
+                        <div className="card bg-base-100 shadow-sm border border-base-300/50">
+                            <div className="card-body p-8">
+                                <h3 className="text-sm font-semibold mb-6 text-gray-900 uppercase tracking-wide">FTSO Price Chart</h3>
+                                <FTSOPriceChart
+                                    feedId={finalMarket.feedId}
+                                    targetPrice={finalMarket.targetPrice}
+                                    assetSymbol={getAssetSymbol()}
+                                />
                             </div>
                         </div>
 
@@ -505,9 +557,9 @@ export default function MarketDetailPage() {
                                     </span>
                                 </div>
                                 <p className="text-xs text-gray-500 mt-5">
-                                    Expires: {new Date(market.resolutionTime * 1000).toLocaleString()}
+                                    Expires: {new Date(finalMarket.resolutionTime * 1000).toLocaleString()}
                                 </p>
-                                {!market.isResolved && Date.now() >= market.resolutionTime * 1000 && (
+                                {!finalMarket.isResolved && Date.now() >= finalMarket.resolutionTime * 1000 && (
                                     <button
                                         onClick={handleResolve}
                                         className="btn btn-sm mt-5 bg-gray-900 text-white hover:bg-gray-800 border-0 rounded-lg"
