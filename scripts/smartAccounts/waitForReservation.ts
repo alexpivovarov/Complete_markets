@@ -38,7 +38,7 @@ async function main() {
 
         // Wait for the CollateralReserved event
         console.log("⏳ Waiting for CollateralReserved event...");
-        const { valueUBA, paymentReference } = await waitForReservationEvent(assetManager, AGENT_VAULT, START_BLOCK);
+        const { valueUBA, paymentReference } = await waitForReservationEvent(assetManager, AGENT_VAULT, START_BLOCK, XRPL_ADDRESS);
 
         const xrpAmount = Number(valueUBA) / 1_000_000; // Convert from drops to XRP
 

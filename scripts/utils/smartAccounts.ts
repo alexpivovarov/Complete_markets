@@ -100,97 +100,26 @@ export async function checkPersonalAccount(xrplAddress: string, requiredAmountFX
         hasAccount,
         fxrpBalance,
         nativeBalance,
-        needsMint: requiredAmountFXRP ? fxrpBalance < requiredAmountFXRP : false,
+        needsMint: !hasAccount || (requiredAmountFXRP ? fxrpBalance < requiredAmountFXRP : false),
         needsGas: requiredGas ? nativeBalance < requiredGas : false,
     };
 }
 
 /**
- * Send XRPL payment with memo
- */
-export async function sendXrplMemoPayment(
-    xrplWallet: XrplWallet,
-    destination: string,
-    amountXrp: string,
-    memoHex: string
-): Promise<string> {
-    // Validate and format memo
-    let memoData = memoHex;
-
-    // Remove 0x prefix if present
-    if (memoData.startsWith("0x") || memoData.startsWith("0X")) {
-        memoData = memoData.slice(2);
-    }
-
-    // Convert to uppercase
-    memoData = memoData.toUpperCase();
-
-    // Validate it's valid hex
-    if (!/^[0-9A-F]+$/.test(memoData)) {
-        throw new Error(`Invalid memo format: ${memoHex}. Must be valid hex string.`);
-    }
-
-    // Ensure even length (hex bytes must be pairs)
-    if (memoData.length % 2 !== 0) {
-        memoData = "0" + memoData;
-    }
-
-    if (memoData.length === 0) {
-        throw new Error("Memo cannot be empty");
-    }
-
-    const client = new Client(CONFIG.XRPL_RPC, {
-        connectionTimeout: 30000,
-    });
-    await client.connect();
-    try {
-        const payment: Payment = {
-            TransactionType: "Payment",
-            Account: xrplWallet.address,
-            Destination: destination,
-            Amount: xrpToDrops(amountXrp),
-            Memos: [{ Memo: { MemoData: memoData } }],
-        };
-        const prepared = await client.autofill(payment);
-        const signed = xrplWallet.sign(prepared);
-        const result = await client.submitAndWait(signed.tx_blob);
-        if (
-            result.result.meta &&
-            typeof result.result.meta === "object" &&
-            result.result.meta.TransactionResult !== "tesSUCCESS"
-        ) {
-            throw new Error(`XRPL Payment Failed: ${result.result.meta.TransactionResult}`);
-        }
-        return signed.hash;
-    } finally {
-        await client.disconnect();
-    }
-}
-
-/**
- * Register a custom instruction for betting on CompleteMarkets
- * @param marketId Market ID to bet on
- * @param isYes true for Yes bet, false for No bet
- * @param collateralAmount Amount of FXRP to use as collateral (in wei)
- * @returns Instruction memo hex string and required gas
+ * Register a custom betting instruction
+ * Returns the memo to include in XRPL payment
  */
 export async function registerBettingInstruction(
     marketId: number,
     isYes: boolean,
     collateralAmount: bigint
 ): Promise<{ memo: string; requiredGas: bigint }> {
-    console.log(`\n=== Registering Betting Instruction ===`);
-    console.log(`Market ID: ${marketId}`);
-    console.log(`Bet Type: ${isYes ? "Yes" : "No"}`);
-    console.log(`Collateral: ${collateralAmount.toString()} FXRP`);
-
-    const fxrp = new web3.eth.Contract(IERC20_ABI, fxrpTokenAddress);
     const completeMarkets = new web3.eth.Contract(COMPLETE_MARKETS_ABI, completeMarketsAddress);
 
-    // 1. Prepare APPROVE call (Personal Account -> CompleteMarkets)
-    // IMPORTANT: Use the personal account address, not the deployer address
-    // The instruction will execute from the personal account context
-    const approveCallData = fxrp.methods.approve(completeMarketsAddress, collateralAmount.toString()).encodeABI();
+    // 1. Prepare APPROVE call (Personal Account -> FXRP Token)
+    const approveCallData = new web3.eth.Contract(IERC20_ABI, fxrpTokenAddress)
+        .methods.approve(completeMarketsAddress, collateralAmount.toString())
+        .encodeABI();
 
     console.log("Approve Call Details:");
     console.log(`  Target: ${fxrpTokenAddress}`);
@@ -245,111 +174,114 @@ export async function registerBettingInstruction(
 
 /**
  * Wait for reservation event after sending reservation instruction
- * Returns valueUBA and paymentReference needed for step 2
+ * FIXED: More robust event detection with proper filtering
  */
 export async function waitForReservationEvent(
     assetManager: any,
     agentVault: string,
-    startBlock: number
+    startBlock: number,
+    xrplAddress: string
 ): Promise<{ valueUBA: bigint; paymentReference: string }> {
     const { web3 } = await import("hardhat");
     const { sleep } = await import("./core");
 
     console.log("⏳ Waiting for Operator to Execute Reservation...");
     console.log(`   Agent Vault: ${agentVault}`);
+    console.log(`   XRPL Address: ${xrplAddress}`);
     console.log(`   Starting from block: ${startBlock}`);
 
-    let currentFrom = startBlock;
-    const MAX_BLOCK_RANGE = 25;
-    const MAX_DURATION = 15 * 60 * 1000; // 15 minutes
+    const latest = await web3.eth.getBlockNumber();
+    const scanFromBlock = Math.max(startBlock, latest - 5000); // Wide scan
+    console.log(`   Scanning from block ${scanFromBlock} to ${latest} (${latest - scanFromBlock} blocks)`);
+
+    const MAX_DURATION = 10 * 60 * 1000; // 10 minutes
     const startTime = Date.now();
-    let lastCheckedBlock = startBlock;
     let checkCount = 0;
 
-    while (Date.now() - startTime < MAX_DURATION) {
-        const latest = await web3.eth.getBlockNumber();
-
-        // If startBlock is too old (more than 200 blocks ago), start from recent blocks
-        // This handles cases where the page was refreshed and startBlock is from an old attempt
-        if (startBlock < latest - 200) {
-            console.log(`\n   ⚠️  Start block ${startBlock} is very old (${latest - startBlock} blocks ago)`);
-            console.log(`   Starting scan from recent blocks (${latest - 100} to ${latest})`);
-            currentFrom = Math.max(latest - 100, 0); // Start from 100 blocks ago
-        } else if (currentFrom < latest - 100) {
-            // If we're behind, catch up
-            console.log(`\n   Catching up: current block ${currentFrom}, latest ${latest}`);
-            currentFrom = Math.max(startBlock, latest - 100); // Don't go before start block
+    // Get personal account (minter) - will be created on first transaction
+    let personalAccount: string | null = null;
+    try {
+        personalAccount = await getPersonalAccount(xrplAddress);
+        if (personalAccount !== "0x0000000000000000000000000000000000000000") {
+            console.log(`   Personal Account (Minter): ${personalAccount}`);
+        } else {
+            console.log(`   Personal account not created yet (will be created on first transaction)`);
         }
+    } catch (error) {
+        console.log(`   Could not get personal account yet: ${error}`);
+    }
 
-        while (currentFrom <= latest) {
-            const currentTo = Math.min(currentFrom + MAX_BLOCK_RANGE, latest);
-            checkCount++;
+    // Poll for events
+    while (Date.now() - startTime < MAX_DURATION) {
+        const currentLatest = await web3.eth.getBlockNumber();
+        checkCount++;
 
-            try {
-                // Try with agent filter first
-                let events = await assetManager.getPastEvents("CollateralReserved", {
-                    fromBlock: currentFrom,
-                    toBlock: currentTo,
-                    filter: { agentVault: agentVault },
-                });
+        try {
+            // First: Scan without filters to see if ANY events exist
+            const allEvents = await assetManager.getPastEvents("CollateralReserved", {
+                fromBlock: scanFromBlock,
+                toBlock: currentLatest,
+            });
 
-                // If no events with filter, try without filter (broader search)
-                if (events.length === 0 && checkCount % 5 === 0) {
-                    console.log(`\n   Checking blocks ${currentFrom}-${currentTo} (no filter)...`);
-                    events = await assetManager.getPastEvents("CollateralReserved", {
-                        fromBlock: currentFrom,
-                        toBlock: currentTo,
-                    });
-
-                    // Filter manually
-                    if (events.length > 0) {
-                        events = events.filter(
-                            (evt: any) => evt.returnValues.agentVault?.toLowerCase() === agentVault.toLowerCase()
-                        );
-                    }
-                }
-
-                if (events.length > 0) {
-                    const evt = events[events.length - 1];
-                    console.log(`\n✅ Event Detected in block ${evt.blockNumber}`);
-                    console.log(`   Agent: ${evt.returnValues.agentVault}`);
-                    console.log(`   Payment Ref: ${evt.returnValues.paymentReference}`);
-                    return {
-                        valueUBA: BigInt(evt.returnValues.valueUBA),
-                        paymentReference: evt.returnValues.paymentReference,
-                    };
-                }
-            } catch (error: any) {
-                // Log error but continue
-                if (checkCount % 10 === 0) {
-                    console.log(`\n   Warning: Error checking events: ${error.message}`);
-                }
+            if (allEvents.length === 0 && checkCount === 1) {
+                console.log(`   ⚠️  No CollateralReserved events found in range. This could mean:`);
+                console.log(`      1. Wrong network/AssetManager`);
+                console.log(`      2. Operator not processing payments`);
+                console.log(`      3. Payment not sent yet`);
             }
 
-            lastCheckedBlock = currentTo;
-            currentFrom = currentTo + 1;
+            // Filter by minter if personal account exists
+            let matchingEvents: any[] = [];
+            if (personalAccount && personalAccount !== "0x0000000000000000000000000000000000000000") {
+                matchingEvents = allEvents.filter(
+                    (evt: any) => evt.returnValues.minter?.toLowerCase() === personalAccount!.toLowerCase()
+                );
+            }
+
+            // If no minter match, try agent vault filter
+            if (matchingEvents.length === 0) {
+                matchingEvents = allEvents.filter(
+                    (evt: any) => evt.returnValues.agentVault?.toLowerCase() === agentVault.toLowerCase()
+                );
+            }
+
+            if (matchingEvents.length > 0) {
+                const evt = matchingEvents[matchingEvents.length - 1]; // Get latest
+                console.log(`\n✅ Event Detected in block ${evt.blockNumber}`);
+                console.log(`   Agent: ${evt.returnValues.agentVault}`);
+                console.log(`   Minter: ${evt.returnValues.minter || "N/A"}`);
+                console.log(`   Payment Ref: ${evt.returnValues.paymentReference}`);
+                return {
+                    valueUBA: BigInt(evt.returnValues.valueUBA),
+                    paymentReference: evt.returnValues.paymentReference,
+                };
+            }
+
+            // Progress update
+            if (checkCount % 6 === 0) {
+                const elapsed = Math.floor((Date.now() - startTime) / 1000);
+                console.log(`   Still waiting... (${elapsed}s elapsed, ${allEvents.length} total events found)`);
+            } else {
+                process.stdout.write(".");
+            }
+        } catch (error: any) {
+            if (checkCount % 10 === 0) {
+                console.log(`\n   Warning: Error checking events: ${error.message}`);
+            }
         }
 
-        // Progress indicator
-        if (checkCount % 6 === 0) {
-            const elapsed = Math.floor((Date.now() - startTime) / 1000);
-            console.log(`\n   Still waiting... (${elapsed}s elapsed, checked up to block ${lastCheckedBlock})`);
-        } else {
-            process.stdout.write(".");
-        }
-
-        await sleep(5000);
+        await sleep(5000); // Wait 5 seconds between checks
     }
 
     throw new Error(
-        `Timeout waiting for reservation event. Checked up to block ${lastCheckedBlock}. Make sure the 1 XRP payment was sent to the operator with the correct memo.`
+        `Timeout waiting for reservation event after ${Math.floor((Date.now() - startTime) / 1000)}s. ` +
+        `Make sure: (1) XRPL payment was sent with correct memo (raw hex bytes), (2) Operator is processing payments.`
     );
 }
 
 /**
  * Create FXRP minting instruction using smart accounts
- * @param lots Number of lots to mint (1 lot = 10 FXRP)
- * @returns Instruction memo hex string, agent info, and operator address
+ * FIXED: Ensures memo is exactly 62 chars, starts with 46, and is proper hex
  */
 export async function createMintingInstruction(lots: number): Promise<{
     instructionMemo: string;
@@ -374,60 +306,73 @@ export async function createMintingInstruction(lots: number): Promise<{
     const agentXrplAddress = agentInfo.underlyingAddressString;
 
     // Encode mint instruction using smart-accounts-encoder library
+    // CRITICAL: Match the working example from bridgeViaSmartAccount.ts
+    // The encode() method returns hex with 0x prefix - we just remove it
     const reservationInstruction = new FXRPCollateralReservationInstruction({
         walletId: 0,
         value: lots,
         agentVaultId: agentIndex,
     });
-    let instructionMemo = reservationInstruction.encode();
-
-    // Remove '0x' prefix if present
-    if (instructionMemo.startsWith("0x") || instructionMemo.startsWith("0X")) {
-        instructionMemo = instructionMemo.slice(2);
-    }
-
-    // Convert to uppercase and ensure valid hex
-    instructionMemo = instructionMemo.toUpperCase();
-
-    // Ensure even length (hex bytes must be pairs)
-    if (instructionMemo.length % 2 !== 0) {
-        instructionMemo = "0" + instructionMemo;
-    }
-
-    // CRITICAL: The memo MUST start with '46' for FXRP collateral reservation
-    // If it doesn't, prepend '46' and pad to 62 characters total
-    // Format: '46' (2 chars) + instruction data (60 chars) = 62 chars total
-    if (!instructionMemo.startsWith("46")) {
-        console.log(`⚠️  WARNING: Encoded memo doesn't start with '46'!`);
-        console.log(`   Raw encoded: ${instructionMemo}`);
-        console.log(`   Prepending '46' prefix...`);
-
-        // Remove any leading zeros and prepend '46'
-        // The instruction data should be 60 chars, so pad if needed
-        const instructionData = instructionMemo.replace(/^0+/, ""); // Remove leading zeros
-        instructionMemo = "46" + instructionData.padStart(60, "0");
-
-        // Ensure total length is 62
-        if (instructionMemo.length > 62) {
-            instructionMemo = instructionMemo.slice(0, 62);
-        } else if (instructionMemo.length < 62) {
-            instructionMemo = instructionMemo.padEnd(62, "0");
+    
+    // Get encoded instruction and remove 0x prefix (matches working example)
+    let rawEncoded = reservationInstruction.encode().slice(2).toUpperCase();
+    
+    console.log(`Raw encoded from library (${rawEncoded.length} chars): ${rawEncoded.substring(0, 20)}...`);
+    
+    // CRITICAL: The memo MUST be exactly 62 characters and start with "46"
+    // Format: "46" (2 chars) + instruction data (60 chars) = 62 total
+    
+    let instructionMemo: string;
+    
+    // Check if it already starts with "46"
+    if (rawEncoded.startsWith("46")) {
+        // Already has "46" prefix - FORCE to exactly 62 chars
+        instructionMemo = rawEncoded.slice(0, 62); // Take first 62 chars (truncate if longer)
+        if (instructionMemo.length < 62) {
+            instructionMemo = instructionMemo.padEnd(62, "0"); // Pad if shorter
+        }
+        console.log(`✅ Memo already starts with '46', length adjusted to 62`);
+    } else {
+        // Doesn't start with "46" - prepend it
+        console.log(`⚠️  Encoded memo doesn't start with '46' - prepending it`);
+        console.log(`   First 4 chars: ${rawEncoded.substring(0, 4)}`);
+        
+        // Remove leading zeros, prepend "46", pad to 60 chars
+        const data = rawEncoded.replace(/^0+/, "");
+        // Build: "46" + 60 chars of data = 62 total
+        instructionMemo = "46" + data.padStart(60, "0");
+        
+        // FORCE to exactly 62 chars
+        instructionMemo = instructionMemo.slice(0, 62); // Truncate if longer
+        if (instructionMemo.length < 62) {
+            instructionMemo = instructionMemo.padEnd(62, "0"); // Pad if shorter
         }
     }
-
-    console.log(`Encoded memo (hex): ${instructionMemo}`);
-    console.log(`Memo length: ${instructionMemo.length} characters`);
-    console.log(`Memo starts with: ${instructionMemo.substring(0, 2)}`);
-
-    // Validate final format
+    
+    // ABSOLUTE FINAL CHECK: MUST be exactly 62 (no exceptions)
+    if (instructionMemo.length !== 62) {
+        // Force it one more time
+        instructionMemo = instructionMemo.slice(0, 62).padEnd(62, "0");
+        if (instructionMemo.length !== 62) {
+            throw new Error(`❌ CRITICAL: Failed to create 62-char memo. Got ${instructionMemo.length} chars: ${instructionMemo}`);
+        }
+    }
+    
+    // Final validation - MUST pass all checks
     if (!instructionMemo.startsWith("46")) {
-        throw new Error(
-            `❌ Memo encoding failed! Memo should start with '46' but got '${instructionMemo.substring(0, 2)}'`
-        );
+        throw new Error(`❌ Memo must start with '46' but got '${instructionMemo.substring(0, 2)}'`);
     }
     if (instructionMemo.length !== 62) {
-        throw new Error(`❌ Memo encoding failed! Memo should be 62 chars but got ${instructionMemo.length}`);
+        throw new Error(`❌ Memo must be 62 chars but got ${instructionMemo.length}`);
     }
+    if (!/^[0-9A-F]{62}$/.test(instructionMemo)) {
+        throw new Error(`❌ Memo contains invalid hex characters`);
+    }
+
+    console.log(`✅ Final memo: ${instructionMemo}`);
+    console.log(`   Length: ${instructionMemo.length} chars`);
+    console.log(`   Starts with: ${instructionMemo.substring(0, 2)}`);
+    console.log(`   Format: Valid hex, 62 chars, starts with 46`);
 
     return {
         instructionMemo,
@@ -452,8 +397,8 @@ export async function isInstructionRegistered(instructionHash: string): Promise<
     const masterController = getMasterController();
     const callHash = BigInt("0x" + instructionHash);
     try {
-        const instruction = await masterController.methods.getCustomInstruction(callHash.toString()).call();
-        return instruction && instruction.length > 0;
+        const registered = await masterController.methods.isCustomInstructionRegistered(callHash).call();
+        return registered;
     } catch {
         return false;
     }

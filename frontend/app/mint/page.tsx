@@ -16,19 +16,72 @@ interface MintingStatus {
 
 export default function MintPage() {
     const { address, isConnected, isConnecting } = useAccount();
-    const [amountXRP, setAmountXRP] = useState("10");
+    const [amountXRP, setAmountXRP] = useState(() => {
+        if (typeof window !== 'undefined') {
+            const saved = localStorage.getItem('mint-amountXRP');
+            return saved || "10";
+        }
+        return "10";
+    });
     const [manualReservationId, setManualReservationId] = useState("");
     const [manualTxHash, setManualTxHash] = useState("");
     const [isWalletCheckComplete, setIsWalletCheckComplete] = useState(false);
-    const [mintingStatus, setMintingStatus] = useState<MintingStatus>({
-        reservationId: null,
-        status: "idle",
-        paymentAddress: null,
-        paymentReference: null,
-        amountXRP: null,
-        transactionHash: null,
-        error: null,
-    });
+    
+    // Load mintingStatus from localStorage on mount
+    const loadMintingStatus = (): MintingStatus => {
+        if (typeof window !== 'undefined') {
+            const saved = localStorage.getItem('mint-status');
+            if (saved) {
+                try {
+                    return JSON.parse(saved);
+                } catch (e) {
+                    console.error('Error parsing saved minting status:', e);
+                }
+            }
+        }
+        return {
+            reservationId: null,
+            status: "idle",
+            paymentAddress: null,
+            paymentReference: null,
+            amountXRP: null,
+            transactionHash: null,
+            error: null,
+        };
+    };
+    
+    const [mintingStatus, setMintingStatus] = useState<MintingStatus>(loadMintingStatus);
+    
+    // Save to localStorage whenever mintingStatus changes
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('mint-status', JSON.stringify(mintingStatus));
+        }
+    }, [mintingStatus]);
+    
+    // Save amountXRP to localStorage
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('mint-amountXRP', amountXRP);
+        }
+    }, [amountXRP]);
+    
+    // Restart function to reset everything
+    const restartConversion = () => {
+        const resetStatus: MintingStatus = {
+            reservationId: null,
+            status: "idle",
+            paymentAddress: null,
+            paymentReference: null,
+            amountXRP: null,
+            transactionHash: null,
+            error: null,
+        };
+        setMintingStatus(resetStatus);
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('mint-status', JSON.stringify(resetStatus));
+        }
+    };
 
     // Wait for wallet connection check to complete before showing UI
     useEffect(() => {
@@ -428,16 +481,47 @@ export default function MintPage() {
             <div className="container mx-auto px-4 py-8 max-w-2xl">
                 <div className="card bg-base-100 shadow-lg">
                     <div className="card-body">
-                        <h1 className="card-title text-3xl mb-6">Convert XRP to FXRP</h1>
-                        <p className="text-gray-500 mb-6">
-                            Convert your XRP to FXRP (FAsset) using Flare's trustless FAssets system. Minimum: 10 XRP (1
-                            lot).
-                        </p>
+                        <div className="flex justify-between items-center mb-6">
+                            <div>
+                                <h1 className="card-title text-3xl mb-2">Convert XRP to FXRP</h1>
+                                <p className="text-gray-500">
+                                    Convert your XRP to FXRP (FAsset) using Flare's trustless FAssets system. Minimum: 10 XRP (1
+                                    lot).
+                                </p>
+                            </div>
+                            {mintingStatus.status !== "idle" && (
+                                <button
+                                    onClick={restartConversion}
+                                    className="btn btn-outline btn-error btn-sm rounded-full"
+                                >
+                                    Restart
+                                </button>
+                            )}
+                        </div>
 
                         {/* Only show wallet warning after connection check is complete */}
                         {isWalletCheckComplete && !isConnected && !isConnecting && (
                             <div className="alert alert-warning mb-6">
                                 <span>⚠️ Please connect your wallet to continue</span>
+                            </div>
+                        )}
+
+                        {/* Status Indicator - Show current stage */}
+                        {mintingStatus.status !== "idle" && (
+                            <div className="mb-6">
+                                <div className="alert alert-info">
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-semibold">Current Stage:</span>
+                                        <span>
+                                            {mintingStatus.status === "initiating" && "🔄 Initiating..."}
+                                            {mintingStatus.status === "awaiting_payment" && "⏳ Step 1: Awaiting Payment"}
+                                            {mintingStatus.status === "payment_sent" && "✅ Step 2: Payment Sent"}
+                                            {mintingStatus.status === "processing" && "🔄 Step 3: Processing Minting"}
+                                            {mintingStatus.status === "completed" && "🎉 Completed!"}
+                                            {mintingStatus.status === "failed" && "❌ Failed"}
+                                        </span>
+                                    </div>
+                                </div>
                             </div>
                         )}
 
@@ -485,6 +569,15 @@ export default function MintPage() {
                                 <div className="alert alert-success">
                                     <span>✅ Step 1: Reservation created</span>
                                 </div>
+                                
+                                {mintingStatus.reservationId && (
+                                    <div className="card bg-base-200">
+                                        <div className="card-body">
+                                            <h3 className="card-title text-lg">Reservation ID</h3>
+                                            <p className="font-mono">{mintingStatus.reservationId}</p>
+                                        </div>
+                                    </div>
+                                )}
 
                                 <div className="text-center">
                                     <span className="loading loading-spinner loading-lg"></span>
@@ -640,17 +733,7 @@ export default function MintPage() {
                                 )}
 
                                 <button
-                                    onClick={() => {
-                                        setMintingStatus({
-                                            reservationId: null,
-                                            status: "idle",
-                                            paymentAddress: null,
-                                            paymentReference: null,
-                                            amountXRP: null,
-                                            transactionHash: null,
-                                            error: null,
-                                        });
-                                    }}
+                                    onClick={restartConversion}
                                     className="btn btn-primary w-full rounded-full"
                                 >
                                     Convert More XRP

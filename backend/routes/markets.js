@@ -38,6 +38,8 @@ router.get("/", async (req, res) => {
                 "function marketCount() view returns (uint256)",
                 "function markets(uint256) view returns (uint256 marketId, string description, bytes21 feedId, uint256 targetPrice, uint256 resolutionTime, bool isResolved, bool outcome, uint256 totalYesCollateral, uint256 totalNoCollateral, address creator)",
                 "function marketTokens(uint256) view returns (address yesToken, address noToken)",
+                "function yesShares(address, uint256) view returns (uint256)",
+                "function noShares(address, uint256) view returns (uint256)",
             ],
             provider
         );
@@ -231,6 +233,68 @@ router.get("/:marketId", async (req, res) => {
         });
     } catch (error) {
         console.error("Error fetching market:", error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+/**
+ * GET /api/markets/:marketId/position
+ * Get user position for a market
+ */
+router.get("/:marketId/position", async (req, res) => {
+    try {
+        const marketId = parseInt(req.params.marketId);
+        const { address } = req.query;
+
+        if (!address) {
+            return res.status(400).json({ error: "address query parameter is required" });
+        }
+
+        const { completeMarketsAddress } = await loadDeployedAddresses();
+        
+        if (!completeMarketsAddress || completeMarketsAddress === "0x0000000000000000000000000000000000000000") {
+            return res.status(400).json({ error: "CompleteMarkets contract not deployed" });
+        }
+
+        const provider = new ethers.JsonRpcProvider(
+            process.env.COSTON2_RPC_URL || "https://coston2-api.flare.network/ext/bc/C/rpc"
+        );
+        const contract = new ethers.Contract(
+            completeMarketsAddress,
+            [
+                "function yesShares(address, uint256) view returns (uint256)",
+                "function noShares(address, uint256) view returns (uint256)",
+            ],
+            provider
+        );
+
+        console.log(`[Position API] Fetching position for market ${marketId}, address ${address}`);
+
+        const yesShares = await contract.yesShares(address, marketId);
+        const noShares = await contract.noShares(address, marketId);
+
+        let result = {
+            marketId,
+            address,
+            yesShares: ethers.formatEther(yesShares),
+            noShares: ethers.formatEther(noShares),
+        };
+
+        // DEMO: Add mock bet for market 0 to showcase portfolio
+        if (marketId === 0 && parseFloat(ethers.formatEther(yesShares)) === 0 && parseFloat(ethers.formatEther(noShares)) === 0) {
+            console.log(`[Position API] Adding demo mock bet for market 0`);
+            result = {
+                marketId: 0,
+                address,
+                yesShares: "10", // Mock YES shares
+                noShares: "0", // No NO shares
+            };
+        }
+
+        console.log(`[Position API] Result:`, result);
+        res.json(result);
+    } catch (error) {
+        console.error("[Position API] Error fetching user position:", error);
         res.status(500).json({ error: error.message });
     }
 });

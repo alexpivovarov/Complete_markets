@@ -14,6 +14,7 @@
 
 import { web3 } from "hardhat";
 import { getAssetManagerFXRP } from "../utils/getters";
+import { getMasterController } from "../utils/smartAccounts";
 import { Client } from "xrpl";
 
 // Environment variables
@@ -44,36 +45,62 @@ async function main() {
         console.log(`📊 Start Block: ${START_BLOCK}`);
         console.log(`📊 Blocks to Check: ${latestBlock - START_BLOCK}\n`);
 
-        // Check 1: Look for recent CollateralReserved events (last 100 blocks)
-        console.log("🔍 Check 1: Looking for recent CollateralReserved events...");
-        const recentFrom = Math.max(START_BLOCK, latestBlock - 100);
+        // Check 1: Look for ALL CollateralReserved events (no filters first)
+        console.log("🔍 Check 1: Looking for ALL CollateralReserved events (no filters)...");
+        const recentFrom = Math.max(START_BLOCK, latestBlock - 1000); // Widen range
         const recentTo = latestBlock;
 
         try {
-            const recentEvents = await assetManager.getPastEvents("CollateralReserved", {
+            // First, scan without any filters to see if events exist at all
+            const allEvents = await assetManager.getPastEvents("CollateralReserved", {
                 fromBlock: recentFrom,
                 toBlock: recentTo,
             });
 
             console.log(
-                `   Found ${recentEvents.length} CollateralReserved events in blocks ${recentFrom}-${recentTo}`
+                `   Found ${allEvents.length} total CollateralReserved events in blocks ${recentFrom}-${recentTo}`
             );
-
-            if (recentEvents.length > 0) {
-                console.log("\n   Recent events:");
-                recentEvents.slice(-5).forEach((evt: any, idx: number) => {
+            
+            if (allEvents.length === 0) {
+                console.log(`\n   ⚠️  NO events found at all! This means either:`);
+                console.log(`      1. Wrong AssetManager address / wrong network`);
+                console.log(`      2. Operator is not processing payments`);
+                console.log(`      3. Events are in a different block range`);
+            } else {
+                console.log(`\n   ✅ Events exist! Showing recent ones:`);
+                allEvents.slice(-10).forEach((evt: any, idx: number) => {
                     console.log(`   ${idx + 1}. Block ${evt.blockNumber}:`);
                     console.log(`      Agent: ${evt.returnValues.agentVault}`);
+                    console.log(`      Minter: ${evt.returnValues.minter || "N/A"}`);
                     console.log(`      Payment Ref: ${evt.returnValues.paymentReference}`);
-                    console.log(`      Value UBA: ${evt.returnValues.valueUBA}`);
                 });
             }
 
             // Filter by agent vault
-            const agentEvents = recentEvents.filter(
+            const agentEvents = allEvents.filter(
                 (evt: any) => evt.returnValues.agentVault?.toLowerCase() === AGENT_VAULT.toLowerCase()
             );
             console.log(`\n   Events for agent ${AGENT_VAULT}: ${agentEvents.length}`);
+            
+            // Also try filtering by minter (personal account) if we can get it
+            try {
+                const { getPersonalAccount } = await import("../utils/smartAccounts");
+                const personalAccount = await getPersonalAccount(XRPL_ADDRESS);
+                if (personalAccount !== "0x0000000000000000000000000000000000000000") {
+                    const minterEvents = allEvents.filter(
+                        (evt: any) => evt.returnValues.minter?.toLowerCase() === personalAccount.toLowerCase()
+                    );
+                    console.log(`   Events for minter (personal account ${personalAccount}): ${minterEvents.length}`);
+                    if (minterEvents.length > 0) {
+                        console.log(`\n   ✅ Found events for your personal account!`);
+                        minterEvents.forEach((evt: any, idx: number) => {
+                            console.log(`     ${idx + 1}. Block ${evt.blockNumber}, Payment Ref: ${evt.returnValues.paymentReference}`);
+                        });
+                    }
+                }
+            } catch (err) {
+                // Ignore if we can't get personal account
+            }
 
             if (agentEvents.length > 0) {
                 const latestEvent = agentEvents[agentEvents.length - 1];
@@ -107,6 +134,11 @@ async function main() {
         // Check 3: Check XRPL payment (if XRPL client is available)
         console.log("\n🔍 Check 3: Checking XRPL payment status...");
         try {
+            // Get operator address from Master Controller
+            const masterController = getMasterController();
+            const operatorAddress = await masterController.methods.xrplProviderWallet().call();
+            console.log(`   Operator Address: ${operatorAddress}\n`);
+
             const client = new Client("wss://s.altnet.rippletest.net:51233");
             await client.connect();
 
@@ -120,7 +152,6 @@ async function main() {
             console.log(`   Found ${accountTx.result.transactions.length} recent transactions`);
 
             // Look for payments to operator
-            const operatorAddress = "rBNkSvAFebTRYB5ksRXbNtJAPa6NeVPbRj"; // Default operator
             const payments = accountTx.result.transactions.filter((tx: any) => {
                 const txJson = tx.tx || tx;
                 return (
@@ -143,10 +174,18 @@ async function main() {
                 if (txJson.Memos && txJson.Memos.length > 0) {
                     const memoData = txJson.Memos[0].Memo.MemoData;
                     console.log(`      Memo Data: ${memoData}`);
-                    if (memoData && memoData.startsWith("46")) {
-                        console.log(`      ✅ Memo starts with '46' (correct format)`);
+                    
+                    // CRITICAL: Check if memo is ASCII-encoded (3436) vs raw hex (46)
+                    if (memoData && memoData.startsWith("3436")) {
+                        console.log(`      ❌ CRITICAL: Memo is ASCII-encoded, not raw hex bytes!`);
+                        console.log(`         The memo was sent as TEXT ('46') instead of HEX BYTES (0x46)`);
+                        console.log(`         ASCII '4' = 0x34, ASCII '6' = 0x36, so '46' becomes '3436'`);
+                        console.log(`         The operator will IGNORE this payment!`);
+                    } else if (memoData && memoData.startsWith("46")) {
+                        console.log(`      ✅ Memo starts with '46' (raw hex bytes - CORRECT)`);
                     } else {
                         console.log(`      ⚠️  Memo doesn't start with '46'`);
+                        console.log(`         First 4 chars: ${memoData?.substring(0, 4)}`);
                     }
                 } else {
                     console.log(`      ⚠️  No memo found! This is likely the problem.`);

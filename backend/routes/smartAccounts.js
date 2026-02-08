@@ -506,4 +506,61 @@ router.get("/personal-account/:xrplAddress", async (req, res) => {
     }
 });
 
+/**
+ * GET /api/smart-accounts/debug-reservation
+ * Deterministic diagnostic for reservation issues
+ * Returns one clear status: BAD_MEMO_ASCII, BAD_MEMO_MISSING, OPERATOR_NOT_PROCESSING, etc.
+ */
+router.get("/debug-reservation", async (req, res) => {
+    try {
+        const { xrplTxHash, xrplAddress } = req.query;
+
+        if (!xrplAddress) {
+            return res.status(400).json({
+                error: "xrplAddress query parameter is required",
+            });
+        }
+
+        console.log(`[Debug-Reservation] Request:`, { xrplTxHash: xrplTxHash || "auto-detect", xrplAddress });
+
+        const projectRoot = path.resolve(__dirname, "../..");
+        const scriptPath = path.join(projectRoot, "scripts/smartAccounts/debugReservation.ts");
+
+        // Build command - xrplTxHash is optional
+        let command = `cd ${projectRoot} && XRPL_ADDRESS="${xrplAddress}"`;
+        if (xrplTxHash) {
+            command += ` XRPL_TX_HASH="${xrplTxHash}"`;
+        }
+        command += ` npx hardhat run ${scriptPath} --network coston2`;
+
+        // Run debug script
+        const { stdout, stderr } = await execAsync(command, { maxBuffer: 10 * 1024 * 1024, timeout: 60000 });
+
+        if (stderr) {
+            console.log("[Debug-Reservation] Stderr:", stderr);
+        }
+
+        // Parse JSON result from script output
+        const jsonMatch = stdout.match(/\{[\s\S]*"status"[\s\S]*\}/);
+        if (!jsonMatch) {
+            console.error("[Debug-Reservation] Full output:", stdout);
+            return res.status(500).json({
+                status: "ERROR",
+                error: "Failed to parse script output",
+                rawOutput: stdout.substring(0, 500),
+            });
+        }
+
+        const result = JSON.parse(jsonMatch[0]);
+        console.log("[Debug-Reservation] Result:", result);
+        return res.status(200).json(result);
+    } catch (error) {
+        console.error("❌ Error in debug-reservation:", error);
+        return res.status(500).json({
+            status: "ERROR",
+            error: error.message || "Failed to debug reservation",
+        });
+    }
+});
+
 export { router as smartAccountRoutes };
