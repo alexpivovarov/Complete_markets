@@ -206,6 +206,57 @@ See [`TESTING_GUIDE.md`](./TESTING_GUIDE.md) for detailed testing instructions.
 - Clearer documentation on agent availability per network
 - Testnet agent with guaranteed uptime for hackathons
 
+### Developer Experience: Building on Flare
+
+**Our Journey**
+
+Building FUniverse on Flare was an intense and absolutely great experience! As developers new to the Flare ecosystem, we discovered both the power and the learning curve of working with on-chain data integration.
+
+**Key Insights:**
+
+1. **Documentation Quality**
+    - Flare's documentation is almost all-encompassing, covering most use cases thoroughly
+    - The comprehensive guides helped us navigate complex integrations like FAssets and FTSO
+    - Clear examples made it easier to understand the protocol's capabilities
+
+2. **Discovery of Possibilities**
+    - The more we built, the more we understood how many new Web3 combinations are possible
+    - On-chain data integration via FTSO and FDC opens up entirely new DeFi primitives
+    - Real-time price feeds enable trustless prediction markets without oracles
+    - The combination of FAssets + FTSO creates unique cross-chain opportunities
+
+3. **Working with AI Assistance**
+    - AI tools are not yet well-familiar with Flare's ecosystem in general
+    - You need to provide broad context for AI to understand Flare-specific concepts
+    - Always double-check AI suggestions to ensure they align with Flare's architecture
+    - The learning curve is worth it - Flare's unique features enable novel applications
+
+4. **Technical Challenges**
+    - **Smart Account Integration**: Took time to understand the flow and payment detection
+    - **FTSO Price Precision**: Getting current prices had initial imprecisions
+    - **Learning Curve**: As newcomers to Flare, some challenges were due to our own inexperience
+    - **Real-Time Updates**: Implementing live FTSO price feeds required understanding the contract interfaces
+
+5. **What We Loved**
+    - The ability to build truly decentralized prediction markets with on-chain price resolution
+    - FAssets providing real cross-chain value (XRP) on Flare
+    - FTSO enabling trustless price data without external oracles
+    - The supportive Flare community and responsive developer relations
+
+**Lessons Learned:**
+
+- Start with the official documentation and examples
+- Test thoroughly on Coston2 before mainnet deployment
+- FTSO price feeds are powerful but require understanding of decimals and timing
+- Smart Accounts add complexity but enable powerful UX improvements
+- The Flare ecosystem is still evolving - be prepared to adapt
+
+**For Future Builders:**
+
+If you're new to Flare like we were, embrace the learning process. The unique features (FAssets, FTSO, FDC) enable applications that simply aren't possible on other chains. Take time to understand the architecture, test extensively, and don't hesitate to ask the community for help.
+
+The experience was challenging, educational, and ultimately rewarding. We built something that leverages Flare's unique capabilities in ways we couldn't have imagined when we started!
+
 ### Deployed Contracts (Coston2)
 
 See `scripts/completeMarkets/deploys.ts` for current deployment addresses.
